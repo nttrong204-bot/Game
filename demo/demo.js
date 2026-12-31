@@ -84,7 +84,7 @@ async function robot(p) {
     if (d.word) { let t = 800; const known = DRAWINGS[word] ?? DRAWINGS['ngôi nhà']; for (const line of known) { later(t, () => send({ lines: [line] })); t += rand(700, 1500); } if (d.stage) later(t + 500, () => send({ ready: true })); }
     else later(rand(12000, 24000), () => send(word));
   }
-  if (c.gameId === 'anh-gi') later(rand(9000, 24000), () => send(secret.answer));
+  if (c.gameId === 'guessing' && !d.show && d.my == null) { const right = d.choices.indexOf(secret.list[d.k].right); later(rand(2500, 10000), () => send({ k: d.k, c: Math.random() < .65 ? right : Math.floor(Math.random() * 4) })); }
   if (c.gameId === 'bat-song') {
     if (d.stage === 'clue' && d.pair && !d.clue) { const [a, b] = d.pair, t = d.target; later(rand(4000, 8000), () => send({ stage: 'clue', clue: t < 15 ? `cực ${a}` : t < 40 ? `hơi ${a}` : t <= 60 ? 'lưng chừng ở giữa' : t <= 85 ? `hơi ${b}` : `cực ${b}` })); }
     if (d.stage === 'guess' && !live.mine) { const goal = secret.sheets?.[d.giver]?.target; later(rand(4000, 14000), () => send({ stage: 'guess', pos: Math.max(0, Math.min(100, Math.round(goal + rand(-22, 22)))) })); }

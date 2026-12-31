@@ -177,30 +177,35 @@ const docVi = {
   note: (id, s) => G['doc-vi'].score(s.scores[id] ?? 0),
 };
 
-// --- Ảnh Gì Đây ---
+// --- Guessing ---
 const PHOTO_DIR = new URL('photos/', import.meta.url).href;
-const CLEAR = 14000, HINT = 15000; // ms until the photo is sharp, and until the letters are counted
-const anhGi = {
-  key: (live) => !!live.mine,
-  html(live, h) {
-    const T = G['anh-gi'], d = live.data;
-    return `<p class="ask">${T.options[d.theme]}</p><div class="photo"><img src="${PHOTO_DIR}${d.file}.webp" alt="${T.photo}" draggable="false"></div>
-      <p class="shape" data-shape hidden>${d.shape.map((n) => `<span>${'<i></i>'.repeat(n)}</span>`).join('')}</p>
-      ${live.mine ? `<p class="big">${G['nhin-hinh'].right}</p><p>${h.S.sec(live.mine.at)}</p>` : `<form data-form="answer" class="answer"><input id="${h.id('answer')}" name="answer" aria-label="${G['nhin-hinh'].answer}" placeholder="${G['nhin-hinh'].answer}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" maxlength="60"><button class="go">${h.S.send}</button></form><p class="msg" data-msg role="status"></p>`}`;
+const credit = (q, h) => (q.by ? `<a class="credit" href="${h.esc(q.link)}" target="_blank" rel="noopener">${h.esc(G.guessing.credit(q.by, q.lic ?? 'CC BY 2.0'))}</a>` : '');
+const places = (total) => Object.entries(total).sort((a, b) => b[1] - a[1]);
+const guessing = {
+  poll: 700,
+  key: ({ data: d }) => [d.stage, d.my, d.show ? '' : d.answered].join(),
+  html({ data: d, total }, h) {
+    const T = G.guessing, got = d.picks?.[h.view.me];
+    const photo = d.photo ? `<div class="photo${d.show ? ' low' : ''}"><img src="${PHOTO_DIR}${d.photo}.webp" alt="${T.photo}" draggable="false"></div>` : '';
+    const face = (i) => Object.entries(d.picks ?? {}).filter(([, p]) => p.c === i).map(([id]) => h.esc(h.name(id))).join(', ');
+    const choices = d.choices.map((c, i) => {
+      const state = d.show ? (i === d.right ? 'is-right' : 'is-wrong') : d.my == null ? '' : d.my === i ? 'is-mine' : 'is-out';
+      return `<button type="button" class="q${i} ${state}" data-c="${i}" ${d.show || d.my != null ? 'disabled' : ''}><i aria-hidden="true">${d.show ? (i === d.right ? '✓' : '✗') : 'ABCD'[i]}</i><span>${h.esc(c)}${face(i) ? `<small>${face(i)}</small>` : ''}</span></button>`;
+    }).join('');
+    const top = d.show ? places(d.total) : [];
+    return `<p class="count-line">${T.count(d.k + 1, d.count)} <span>${T.options[d.theme]}</span></p><h2 class="q">${h.esc(d.ask)}</h2>${photo}${d.show ? credit(d, h) : ''}<div class="choices">${choices}</div>
+      ${d.show ? `<p class="mark ${got?.got ? 'good' : ''}" role="status">${got ? (got.got ? T.right(got.got) : T.wrong) : T.slow}</p><ol class="race">${top.map(([id, n]) => `<li class="${id === h.view.me ? 'me' : ''}"><b>${top.findIndex(([, m]) => m === n) + 1}</b><span>${h.esc(h.name(id))}</span><span>${n}</span></li>`).join('')}</ol>` : `<p role="status">${d.my != null ? `${T.locked} ` : ''}${T.answered(d.answered, total)}</p>`}`;
   },
-  start({ el, live }) {
-    const img = el.querySelector('.photo img'), shape = el.querySelector('[data-shape]'), end = performance.now() + live.endsIn;
-    const show = () => {
-      const at = 30000 - (end - performance.now());
-      img.style.filter = live.mine ? '' : `blur(${Math.max(0, 1 - at / CLEAR) * 26}px)`;
-      if (at > HINT) shape.hidden = false;
+  start({ el, live, send }) {
+    if (live.data.next) new Image().src = `${PHOTO_DIR}${live.data.next}.webp`; // ready before the next question
+    const all = [...el.querySelectorAll('[data-c]')];
+    if (!live.data.show && live.data.my == null) for (const b of all) b.onclick = async () => {
+      all.forEach((x) => { x.disabled = true; x.classList.add(x === b ? 'is-mine' : 'is-out'); });
+      if (!(await send({ k: live.data.k, c: +b.dataset.c }))) all.forEach((x) => { x.disabled = false; x.classList.remove('is-mine', 'is-out'); });
     };
-    show();
-    const t = setInterval(show, 100);
-    return { stop: () => clearInterval(t) };
   },
-  show: (s, h) => `<div class="photo"><img src="${PHOTO_DIR}${s.file}.webp" alt="${h.esc(s.answer)}"></div><p class="big">${h.esc(s.answer)}</p>${s.by ? `<p class="hint"><a href="${h.esc(s.link)}" target="_blank" rel="noopener">${h.esc(G['anh-gi'].credit(s.by))}</a></p>` : ''}`,
-  note: (id, s, h) => (s.answers[id] ? h.S.sec(s.answers[id].at) : h.S.noAnswer),
+  show: (s, h) => `<details><summary>${G.guessing.list}</summary><ol class="answers">${s.list.map((q) => `<li>${q.photo ? `<img src="${PHOTO_DIR}${q.photo}.webp" alt="">` : ''}<div>${h.esc(q.ask)}<br><b>${h.esc(q.right)}</b> ${credit(q, h)}</div></li>`).join('')}</ol></details>`,
+  note: (id, s) => `${G.guessing.points(s.total[id] ?? 0)}, ${G.guessing.hits(s.hits[id] ?? 0, s.list.length)}`,
 };
 
 // --- Bắt Sóng ---
@@ -239,4 +244,4 @@ const batSong = {
 };
 
 export const MORE = {
-  'anh-gi': anhGi, 'bat-song': batSong, 'color-hunt': colorHunt, 'khac-mau': khacMau, 'nho-day': nhoDay, 'tap-so': tapSo, 'gan-nhat': ganNhat, 'doc-vi': docVi };
+  guessing, 'bat-song': batSong, 'color-hunt': colorHunt, 'khac-mau': khacMau, 'nho-day': nhoDay, 'tap-so': tapSo, 'gan-nhat': ganNhat, 'doc-vi': docVi };

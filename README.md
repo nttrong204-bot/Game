@@ -29,8 +29,8 @@ The secret key belongs only in Vercel's settings, never in the code. A free Supa
 | `public/catalog.js` | players and round time, used by the finder |
 | `lib/games/` | the rules of each game, with how to add one in `index.js` |
 | `public/screens-more.js` | the same for Color Hunt and the newer games |
-| `data/` | picture puzzles, words, colours, number questions, choices, scales, the photo list |
-| `public/photos/` | photos for Ảnh Gì Đây. Sources and licences: `PHOTO-CREDITS.md` |
+| `data/` | picture puzzles, words, colours, number questions, choices, scales, the photo list, Guessing questions |
+| `public/photos/` | photos for Guessing. Sources and licences: `PHOTO-CREDITS.md` |
 | `lib/room.js`, `lib/score.js` | room, teams, rounds, ranking |
 | `demo/` | the six-phone demo page, not part of the website |
 
@@ -43,3 +43,11 @@ The secret key belongs only in Vercel's settings, never in the code. A free Supa
 - Color Hunt reads the colour on the phone and sends only a small thumbnail. It is dropped from the room when the next round ends or the game is closed.
 - Rooms, including the true and false statements people write, are deleted three days after last use, when the next room is created.
 - Point values and rules are a first version.
+
+## Guessing
+
+Questions are in `data/questions.js`, one line each: question, right answer, at least three wrong ones. `npm test` checks their form. Photo questions are made from `data/photos.js`.
+
+The song theme holds the hits of 2026, because 2027 has no year list yet. To renew it, replace the lines under `song`, change `SONG_YEAR`, and change the label in `public/strings.vi.js` (a test keeps them equal).
+
+Sources used: songs from [VnExpress](https://vnexpress.net/10-ca-khuc-noi-bat-trong-lang-nhac-viet-2026-5161514.html), [Kênh14](https://kenh14.vn/mv-nhieu-view-nhat-viet-nam-2026-top-1-bo-xa-ca-son-tung-m-tp-hieuthuhai-21526123018495463.chn) and [VOH](https://voh.com.vn/nhac/lan-song-xanh-2026-the-he-doc-ban-cong-bo-danh-sach-de-cu-688322.html); artists from [Znews](https://znews.vn/ten-that-cua-ca-si-viet-post1054147.html), [VTC News](https://vtcnews.vn/bi-mat-dang-sau-nghe-danh-cua-sao-viet-nguoi-vi-thich-kpop-nguoi-lai-vi-con-ar605308.html) and Toplist; dishes from Vinpearl and FPT Shop guides; films and games from Wikipedia's best-selling lists and FPT. Some well-known facts (film characters, for example) were written without a source.

@@ -180,32 +180,66 @@ test('word lists are well formed', () => {
   assert.ok(PAIRS.length > 30 && PAIRS.every((p) => p.length === 2 && p[0] && p[1]));
 });
 
-test('photo guess: theme, answer hidden, credit afterwards, files exist and names say nothing', async () => {
+test('Guessing: photos and questions are well formed', async () => {
   const { PHOTOS } = await import('../data/photos.js');
+  const { QUESTIONS, SONG_YEAR } = await import('../data/questions.js');
+  const { G } = await import('../public/strings.vi.js');
+  assert.ok(G.guessing.options.song.includes(SONG_YEAR));
+  const { BANK, THEMES } = await import('../lib/games/guessing.js');
   const { existsSync } = await import('node:fs');
   for (const p of PHOTOS) {
     assert.match(p.file, /^[0-9a-f]{12}$/);
     assert.ok(existsSync(new URL(`../public/photos/${p.file}.webp`, import.meta.url)), p.file);
-    assert.ok(GAMES['anh-gi'].options.includes(p.theme) && p.answer && Array.isArray(p.also));
-    assert.ok(!p.link || (p.by && p.link.startsWith('https://www.flickr.com/')));
+    assert.ok(THEMES.includes(p.theme) && p.answer && Array.isArray(p.also));
+    assert.ok(!p.link || (p.by && /^https:\/\/(www\.flickr\.com|commons\.wikimedia\.org)\//.test(p.link)));
   }
-  for (const o of GAMES['anh-gi'].options.slice(1)) assert.ok(new Set(PHOTOS.filter((p) => p.theme === o).map((p) => p.answer)).size >= 10, o);
-  const t = await table();
-  await t.go(0, { type: 'startGame', id: 'anh-gi', option: 'animal', step: 0 });
+  for (const t of Object.keys(QUESTIONS)) assert.equal(new Set(QUESTIONS[t].map((q) => q[0])).size, QUESTIONS[t].length, t);
+  for (const t of THEMES.slice(1)) {
+    assert.ok(new Set(BANK[t].map((q) => q.right)).size >= 10, t);
+    for (const q of BANK[t]) {
+      assert.ok(q.ask && q.right && q.wrong.length >= 3, q.ask);
+      assert.equal(new Set([q.right, ...q.wrong]).size, q.wrong.length + 1, q.ask);
+      assert.ok(q.ask.length <= 90 && [q.right, ...q.wrong].every((c) => c.length <= 34), q.ask);
+      if (!q.photo) assert.ok(!q.ask.toLowerCase().includes(`“${q.right.toLowerCase()}”`), q.ask);
+    }
+  }
+});
+
+test('Guessing: same question for all, answer hidden, faster is worth more, five questions make a round', async () => {
+  const t = await table(3);
+  await t.go(0, { type: 'startGame', id: 'guessing', option: 'game', step: 0 });
   t.time.now += 4000;
-  const d = await t.data();
-  assert.equal(d.theme, 'animal');
-  const v = JSON.stringify((await t.see(0)).current.live.data);
-  assert.ok(!v.includes(d.answer) && !v.includes('flickr'));
-  await assert.rejects(t.send(0, 'cái gì đó'), { code: 'guess_wrong' });
-  await assert.rejects(t.send(0, 'con'), { code: 'guess_wrong' });
-  await t.send(1, d.answer.replace(/^con /, '')); t.time.now += 10; await t.send(0, 'con ' + d.answer.replace(/^con /, ''));
+  const seen = async (i) => (await t.see(i)).current.live.data;
+  for (let k = 0; k < 5; k++) {
+    const d = await t.data(), q = d.list[k], right = q.choices.indexOf(q.right), a = await seen(0);
+    assert.equal(q.theme, 'game'); assert.equal(q.choices.length, 4); assert.equal(a.k, k);
+    assert.deepEqual(a.choices, (await seen(1)).choices);
+    for (const x of ['right', 'picks', 'total', 'list']) assert.ok(!(x in a), x);
+    await assert.rejects(t.send(0, { k: k + 1, c: 0 }), { code: 'too_late' });
+    await assert.rejects(t.send(0, { k, c: 4 }), { code: 'bad_action' });
+    t.time.now += 1000; await t.send(1, { k, c: right });
+    await assert.rejects(t.send(1, { k, c: right }), { code: 'too_late' });
+    t.time.now += 4000; await t.send(0, { k, c: right });
+    assert.equal((await seen(2)).answered, 2);
+    if (k) await t.send(2, { k, c: (right + 1) % 4 }); else t.time.now += 10000; // once nobody hurries the clock
+    const s = await seen(2);
+    assert.equal(s.right, right); assert.ok(s.show);
+    assert.equal(s.picks[t.ids[1]].got, 967); assert.equal(s.picks[t.ids[0]].got, 833);
+    await assert.rejects(t.send(2, { k, c: right }), { code: 'too_late' });
+    t.time.now += 6000;
+  }
   const last = (await t.see(0)).current.last;
-  assert.equal(last.shown.answer, d.answer); assert.equal(last.shown.by, d.by);
-  assert.equal(last.rows[0].id, t.ids[1]);
-  await t.go(0, { type: 'endGame', step: 1 });
-  await t.go(0, { type: 'startGame', id: 'anh-gi', option: 'nope', step: 2 });
-  assert.ok((await t.see(0)).current.live);
+  assert.deepEqual(last.rows.map((r) => r.id), [t.ids[1], t.ids[0], t.ids[2]]);
+  assert.equal(last.shown.total[t.ids[1]], 5 * 967); assert.equal(last.shown.hits[t.ids[2]], 0); assert.equal(last.shown.list.length, 5);
+});
+
+test('Guessing: phones asleep for the whole round still get a result, mix takes one of each main theme', async () => {
+  const t = await table(2);
+  await t.go(0, { type: 'startGame', id: 'guessing', option: 'nope', step: 0 });
+  assert.deepEqual((await t.data()).list.map((q) => q.theme).sort(), ['artist', 'dish', 'film', 'game', 'song']);
+  t.time.now += 4000 + 130000;
+  const last = (await t.see(0)).current.last;
+  assert.equal(last.rows.length, 2); assert.equal(last.rows[0].place, last.rows[1].place);
 });
 
 test('Bắt Sóng: only the giver sees the point; closest first, giver on the average', async () => {

@@ -96,11 +96,12 @@ export const G = {
     duel: 'Số lớn hơn thắng. Hai số liền nhau thì số nhỏ thắng.',
     pick: 'Chọn một số', yours: (n) => `Bạn chọn số ${n}`, chose: (n) => `số ${n}`,
   },
-  'anh-gi': {
-    name: 'Ảnh Gì Đây', line: 'Ảnh thật mờ rồi rõ dần, ai gọi tên đúng trước thì thắng.',
-    rules: ['Chủ phòng chọn chủ đề. Mọi máy hiện cùng một tấm ảnh, lúc đầu bị mờ.', 'Gõ tên thứ trong ảnh, không cần dấu. Đoán sai được đoán lại.', 'Nửa sau có gợi ý số chữ cái.', 'Ai đúng nhanh nhất về nhất. Hết 30 giây chưa đoán được thì về bét.'],
-    option: 'Chủ đề', options: { mix: 'Trộn hết', animal: 'Động vật', food: 'Đồ ăn', thing: 'Đồ vật', vehicle: 'Xe cộ, máy bay, tàu', vietnam: 'Địa danh Việt Nam', world: 'Địa danh thế giới' },
-    photo: 'Ảnh cần đoán', credit: (by) => `Ảnh: ${by}, CC BY 2.0`,
+  guessing: {
+    name: 'Guessing', line: 'Cùng một câu hỏi, 4 đáp án. Đúng và nhanh thì nhiều điểm.',
+    rules: ['Chủ phòng chọn chủ đề. Mỗi ván có 5 câu, mọi máy hiện cùng một câu.', 'Có 15 giây để chọn một trong 4 đáp án. Chọn rồi thì không đổi được.', 'Đúng được từ 500 tới 1000 điểm, càng nhanh càng nhiều. Sai được 0 điểm.', 'Sau mỗi câu, mọi máy hiện đáp án đúng và bảng điểm. Ai nhiều điểm nhất sau 5 câu về nhất.'],
+    option: 'Chủ đề', options: { mix: 'Trộn 5 chủ đề chính', artist: 'Nghệ sĩ Việt Nam', song: 'Bài hát Việt hot 2026', dish: 'Đặc sản vùng miền', film: 'Phim nổi tiếng', game: 'Game nổi tiếng', animal: 'Động vật', food: 'Đồ ăn', thing: 'Đồ vật', vehicle: 'Xe cộ, máy bay, tàu', vietnam: 'Địa danh Việt Nam', world: 'Địa danh thế giới' },
+    count: (k, n) => `Câu ${k}/${n}`, photo: 'Ảnh của câu hỏi', locked: 'Đã chốt. Chờ mọi người.', answered: (a, b) => `${a}/${b} người đã trả lời`,
+    right: (n) => `Đúng! +${n}`, wrong: 'Sai rồi', slow: 'Hết giờ', answer: 'Đáp án', points: (n) => `${n} điểm`, hits: (n, of) => `đúng ${n}/${of} câu`, list: 'Đáp án 5 câu', credit: (by, lic) => `Ảnh: ${by}, ${lic}`,
   },
   'bat-song': {
     name: 'Bắt Sóng', line: 'Một người gợi ý, cả nhóm đoán điểm bí mật nằm ở đâu trên thang.',
