@@ -324,8 +324,10 @@ test('ten phones answer at the same moment; no phone receives a token', async ()
 
 test('the finder list matches the games', () => {
   assert.deepEqual(CATALOG.map((g) => g.id).sort(), Object.keys(GAMES).sort());
-  for (const { id, time, ...rest } of CATALOG) {
+  for (const { id, time, options, ...rest } of CATALOG) {
     const g = GAMES[id];
+    assert.deepEqual(options, g.options, id);
+    if (options) assert.deepEqual(Object.keys(G[id].options), options, id);
     assert.deepEqual(rest, { type: g.type, min: g.min, max: g.max }, id);
     assert.equal(time, roundTime(g), id);
     assert.ok(G[id]?.rules.length && SCREENS[id]?.html, id);

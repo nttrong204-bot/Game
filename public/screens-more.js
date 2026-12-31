@@ -177,4 +177,66 @@ const docVi = {
   note: (id, s) => G['doc-vi'].score(s.scores[id] ?? 0),
 };
 
-export const MORE = { 'color-hunt': colorHunt, 'khac-mau': khacMau, 'nho-day': nhoDay, 'tap-so': tapSo, 'gan-nhat': ganNhat, 'doc-vi': docVi };
+// --- Ảnh Gì Đây ---
+const PHOTO_DIR = new URL('photos/', import.meta.url).href;
+const CLEAR = 14000, HINT = 15000; // ms until the photo is sharp, and until the letters are counted
+const anhGi = {
+  key: (live) => !!live.mine,
+  html(live, h) {
+    const T = G['anh-gi'], d = live.data;
+    return `<p class="ask">${T.options[d.theme]}</p><div class="photo"><img src="${PHOTO_DIR}${d.file}.webp" alt="${T.photo}" draggable="false"></div>
+      <p class="shape" data-shape hidden>${d.shape.map((n) => `<span>${'<i></i>'.repeat(n)}</span>`).join('')}</p>
+      ${live.mine ? `<p class="big">${G['nhin-hinh'].right}</p><p>${h.S.sec(live.mine.at)}</p>` : `<form data-form="answer" class="answer"><input id="${h.id('answer')}" name="answer" aria-label="${G['nhin-hinh'].answer}" placeholder="${G['nhin-hinh'].answer}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" maxlength="60"><button class="go">${h.S.send}</button></form><p class="msg" data-msg role="status"></p>`}`;
+  },
+  start({ el, live }) {
+    const img = el.querySelector('.photo img'), shape = el.querySelector('[data-shape]'), end = performance.now() + live.endsIn;
+    const show = () => {
+      const at = 30000 - (end - performance.now());
+      img.style.filter = live.mine ? '' : `blur(${Math.max(0, 1 - at / CLEAR) * 26}px)`;
+      if (at > HINT) shape.hidden = false;
+    };
+    show();
+    const t = setInterval(show, 100);
+    return { stop: () => clearInterval(t) };
+  },
+  show: (s, h) => `<div class="photo"><img src="${PHOTO_DIR}${s.file}.webp" alt="${h.esc(s.answer)}"></div><p class="big">${h.esc(s.answer)}</p>${s.by ? `<p class="hint"><a href="${h.esc(s.link)}" target="_blank" rel="noopener">${h.esc(G['anh-gi'].credit(s.by))}</a></p>` : ''}`,
+  note: (id, s, h) => (s.answers[id] ? h.S.sec(s.answers[id].at) : h.S.noAnswer),
+};
+
+// --- Bắt Sóng ---
+const scale = (pair, inside) => `<div class="scale"><div class="track">${inside}</div><p><b>${pair[0]}</b><b>${pair[1]}</b></p></div>`;
+const pin = (pos, label, cls = '') => `<i class="pin ${cls}" style="left:${pos}%"><span>${label}</span></i>`;
+const batSong = {
+  poll: 1000,
+  key: ({ data: d, mine }) => [d.stage, !!d.clue, !!mine].join(),
+  html({ data: d, mine }, h) {
+    const T = G['bat-song'], name = (id) => h.esc(h.name(id)), secret = d.target != null && scale(d.pair, pin(d.target, '', 'goal'));
+    if (d.stage === 'clue') {
+      if (!d.pair) return `${h.face(d.givers[0])}<p class="big">${T.wait(name(d.givers[0]))}</p>`;
+      return `<p class="ask">${T.yours}</p>${secret}${d.clue ? `<p class="big">${h.esc(d.clue)}</p><p>${T.sent} ${h.S.waitOthers}</p>` : `<form data-form="clue" class="answer"><input id="${h.id('clue')}" name="clue" maxlength="40" aria-label="${T.write}" placeholder="${T.hint}" autocomplete="off" enterkeyhint="send"><button class="go">${h.S.send}</button></form><p class="msg" data-msg role="status"></p>`}`;
+    }
+    const clue = `<p class="ask">${T.clue(name(d.giver))}</p><p class="word">${h.esc(d.clue ?? T.noClue)}</p>`;
+    if (mine) return `${clue}${secret || scale(d.pair, mine.pos == null ? '' : pin(mine.pos, h.S.you, 'mine'))}<p class="big">${h.S.waitOthers}</p>`;
+    return `${clue}<p>${T.place}</p>${scale(d.pair, `<input type="range" id="${h.id('pos')}" min="0" max="100" value="50" aria-label="${T.place}">`)}<button type="button" class="go wide" data-lock>${T.lock}</button>`;
+  },
+  start({ el, send }) {
+    const b = el.querySelector('[data-lock]');
+    if (b) b.onclick = async () => { b.disabled = true; if (!(await send({ stage: 'guess', pos: +el.querySelector('input').value }))) b.disabled = false; };
+  },
+  show(s, h) {
+    const T = G['bat-song'];
+    return s.givers.map((g) => {
+      const { pair, clue, target } = s.sheets[g], who = Object.entries(s.answers).filter(([id, a]) => a.pos != null && (!s.duel || id !== g));
+      return `<p class="ask">${T.clue(h.esc(h.name(g)))}: <b class="big">${h.esc(clue ?? T.noClue)}</b></p>${scale(pair, pin(target, '', 'goal') + who.sort((a, b) => a[1].pos - b[1].pos).map(([id, a], i) => pin(a.pos, h.esc(h.name(id)), `lane${i % 3}`)).join(''))}`;
+    }).join('');
+  },
+  note(id, s, h) {
+    const T = G['bat-song'], a = s.answers[id], g = s.duel ? s.givers.find((x) => x !== id) : s.givers[0], goal = s.sheets[g]?.target;
+    if (s.sheets[id] && !s.sheets[id].clue) return T.noClue;
+    if (a?.giver) { const all = Object.entries(s.answers).filter(([, x]) => x.pos != null).map(([, x]) => Math.abs(x.pos - goal)); return all.length ? T.avg(Math.round(all.reduce((x, y) => x + y, 0) / all.length)) : ''; }
+    return a?.free ? T.free : a?.pos != null ? T.off(Math.abs(a.pos - goal)) : h.S.noAnswer;
+  },
+};
+
+export const MORE = {
+  'anh-gi': anhGi, 'bat-song': batSong, 'color-hunt': colorHunt, 'khac-mau': khacMau, 'nho-day': nhoDay, 'tap-so': tapSo, 'gan-nhat': ganNhat, 'doc-vi': docVi };

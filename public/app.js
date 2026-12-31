@@ -14,7 +14,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   const ui = {
     screen: 'home', view: null, version: null, msg: '', offline: false, sure: null,
     find: { people: 4, type: '', goal: 'rounds', target: { rounds: 5, points: 10 }, time: 0 }, touched: false,
-    game: null, who: 'last', prefill: startCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4),
+    game: null, option: {}, who: 'last', prefill: startCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4),
   };
   let timer = null, play = null, drawn = '', spot = '', stopped = false, asking = false, sureTimer = null, wake = null;
 
@@ -100,6 +100,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       ${ui.view && g.type === 'team' ? teamsPanel() : ''}
       ${ui.view && !isHost() ? `<p class="hint">${S.onlyHost}</p>` : ui.view ? `<div class="fields">${choice(S.goal, 'goal', f.goal, Object.entries(S.goals))}
         ${stepper(S.target[f.goal], 'target', f.target[f.goal], 1, f.goal === 'points' ? 50 : 20, f.goal === 'points' ? S.ptsN(f.target.points) : S.roundsN(f.target.rounds))}
+        ${g.options ? choice(t.option, 'option', ui.option[g.id] ?? g.options[0], g.options.map((o) => [o, t.options[o]])) : ''}
         ${choice(S.penalty, 'who', ui.who, Object.entries(S.who))}
         ${ui.who === 'none' ? '' : `<label>${S.penaltyWhat}<input id="${h.id('penalty')}" name="penalty" maxlength="60" placeholder="${S.penaltyHint}" value="${esc(storage.get('penalty') ?? '')}"></label>`}</div>
         ${msg()}${n < g.min || n > g.max ? `<p>${S.roomHas(n)} ${S.errors.need_players}</p>` : ''}${h.btn('start', S.start, 'go wide', { id: g.id }, n < g.min || n > g.max ? 'disabled' : '')}`
@@ -273,7 +274,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       if (key === 'people') { f.people = clamp(f.people + by); ui.touched = true; } else f.target[f.goal] = clamp(f.target[f.goal] + by);
       draw(true);
     },
-    choose({ key, v }) { if (key === 'who') ui.who = v; else ui.find[key] = v; draw(true); },
+    choose({ key, v }) { if (key === 'who') ui.who = v; else if (key === 'option') ui.option[ui.game] = v; else ui.find[key] = v; draw(true); },
     open({ id }) { ui.game = id; draw(true); },
     back() { ui.game = null; draw(true); },
     menu() { ui.menu = !ui.menu; draw(true); },
@@ -284,7 +285,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       const penalty = main.querySelector('[name=penalty]')?.value ?? '';
       storage.set('penalty', penalty);
       const { goal, target } = ui.find;
-      return act({ type: 'startGame', id, goal, target: target[goal], who: ui.who, penalty });
+      return act({ type: 'startGame', id, option: ui.option[id], goal, target: target[goal], who: ui.who, penalty });
     },
     do: (action) => act(action),
     kick: ({ id }) => act({ type: 'kick', id }), claimHost: () => act({ type: 'claimHost' }), leave: () => act({ type: 'leave' }),
@@ -305,6 +306,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     e.preventDefault();
     const form = e.target, kind = form.dataset.form, data = Object.fromEntries(new FormData(form));
     if (kind === 'join') return enter({ op: 'join', code: data.code });
+    if (kind === 'clue') return send(ui.view.current.live.n, { stage: 'clue', clue: data.clue });
     if (kind === 'facts') return send(ui.view.current.live.n, { yes: [data.yes0, data.yes1, data.yes2], no: [data.no0, data.no1] });
     if (kind === 'answer' && data.answer.trim()) { const ok = await send(ui.view.current.live.n, data.answer); if (!ok) form.querySelector('input')?.select(); }
   });

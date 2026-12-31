@@ -84,6 +84,11 @@ async function robot(p) {
     if (d.word) { let t = 800; const known = DRAWINGS[word] ?? DRAWINGS['ngôi nhà']; for (const line of known) { later(t, () => send({ lines: [line] })); t += rand(700, 1500); } if (d.stage) later(t + 500, () => send({ ready: true })); }
     else later(rand(12000, 24000), () => send(word));
   }
+  if (c.gameId === 'anh-gi') later(rand(9000, 24000), () => send(secret.answer));
+  if (c.gameId === 'bat-song') {
+    if (d.stage === 'clue' && d.pair && !d.clue) { const [a, b] = d.pair, t = d.target; later(rand(4000, 8000), () => send({ stage: 'clue', clue: t < 15 ? `cực ${a}` : t < 40 ? `hơi ${a}` : t <= 60 ? 'lưng chừng ở giữa' : t <= 85 ? `hơi ${b}` : `cực ${b}` })); }
+    if (d.stage === 'guess' && !live.mine) { const goal = secret.sheets?.[d.giver]?.target; later(rand(4000, 14000), () => send({ stage: 'guess', pos: Math.max(0, Math.min(100, Math.round(goal + rand(-22, 22)))) })); }
+  }
   if (c.gameId === 'color-hunt') later(rand(9000, 30000), async () => { const rgb = d.rgb.map((v) => Math.max(0, Math.min(255, Math.round(v + rand(-35, 35))))); await send({ rgb, photo: fakePhoto(rgb) }); return send({ done: true }); });
   if (c.gameId === 'khac-mau') later(rand(18000, 24000), () => send({ score: Math.floor(rand(5, 14)), ms: Math.round(rand(12000, 17000)) }));
   if (c.gameId === 'nho-day') later(rand(15000, 40000), () => send({ score: Math.floor(rand(3, 9)), ms: Math.round(rand(9000, 15000)), over: true }));

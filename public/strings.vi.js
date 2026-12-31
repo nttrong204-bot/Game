@@ -31,6 +31,7 @@ export const S = {
     no_room: 'Không tìm thấy phòng này. Kiểm tra lại mã.', name: 'Nhập tên của bạn đã.', name_taken: 'Tên này có người dùng rồi. Chọn tên khác.', full: 'Phòng đã đủ 12 người.',
     no_seat: 'Bạn không còn ở trong phòng này.', host_only: 'Chỉ chủ phòng làm được việc này.', too_late: 'Chậm mất rồi.', need_players: 'Chưa đủ người cho trò này.', teams_small: 'Mỗi đội cần ít nhất hai người.',
     next_round: 'Bạn sẽ vào từ ván sau.', guess_wrong: 'Chưa đúng, thử lại.', guard_twice: 'Không được bảo vệ một người hai đêm liền.', draw_full: 'Hết mực rồi. Xóa bớt để vẽ tiếp.', facts_missing: 'Viết đủ ba điều thật và hai điều bịa đã.',
+    clue: 'Viết một gợi ý đã.', clue_number: 'Gợi ý không được có số.',
     number: 'Nhập một con số nhé.', photo: 'Không đọc được ảnh này. Thử chụp lại.',
     busy: 'Nhiều người bấm cùng lúc quá. Thử lại nhé.', network: 'Không kết nối được. Thử lại nhé.', setup: 'Trang web chưa nối với Supabase. Xem file README.', other: 'Có lỗi xảy ra. Thử lại nhé.',
   },
@@ -67,7 +68,7 @@ export const G = {
   },
   'ma-soi': {
     name: 'Ma Sói', line: 'Dân làng tìm sói trước khi sói ăn hết làng. Ứng dụng làm quản trò.',
-    rules: ['Mỗi máy chỉ hiện vai của người đó. Đừng cho ai xem.', 'Ban đêm ai cũng phải bấm một tên, kể cả dân làng, để không lộ ai có vai.', 'Sáng ra cả làng bàn bạc rồi bỏ phiếu treo cổ một người. Hòa phiếu thì không ai bị treo.', 'Sói thắng khi số sói bằng số người còn lại. Làng thắng khi hết sói. Cả phe thắng cùng về nhất, kể cả người đã chết.', 'Từ 7 người có 2 sói và thêm phù thủy. Từ 10 người có 3 sói.', 'Dưới 5 người thì ứng dụng thêm dân làng máy cho đủ 5. Máy cũng có thể là sói.'],
+    rules: ['Mỗi máy chỉ hiện vai của người đó. Đừng cho ai xem.', 'Ban đêm ai cũng phải bấm một tên, kể cả dân làng, để không lộ ai có vai.', 'Sáng ra cả làng bàn bạc rồi bỏ phiếu treo cổ một người. Hòa phiếu thì không ai bị treo.', 'Sói thắng khi số sói bằng số người còn lại. Làng thắng khi hết sói. Cả phe thắng cùng về nhất, kể cả người đã chết.', 'Từ 7 người có 2 sói và thêm phù thủy. Từ 10 người có 3 sói.', 'Dưới 5 người thì ứng dụng thêm dân làng máy cho đủ 5. Máy cũng có thể là sói, và khi hòa phiếu thì bốc thăm.'],
     role: { wolf: 'Ma sói', seer: 'Tiên tri', guard: 'Bảo vệ', witch: 'Phù thủy', villager: 'Dân làng' },
     job: { wolf: 'Mỗi đêm cùng bầy sói chọn một người để cắn.', seer: 'Mỗi đêm soi một người xem có phải sói không.', guard: 'Mỗi đêm che chở một người, có thể là chính mình. Không được chọn một người hai đêm liền.', witch: 'Có một bình cứu và một bình độc, mỗi bình dùng một lần.', villager: 'Không có phép gì. Ban ngày hãy tìm ra sói.' },
     yourRole: 'Vai của bạn', ok: 'Tôi đã nhớ vai', inPlay: 'Trong ván này có', pack: (n) => `Bầy sói: ${n}`, peek: 'Xem lại vai của tôi',
@@ -94,6 +95,18 @@ export const G = {
     rules: ['Mỗi người bí mật chọn một số.', 'Trong những số chỉ có một người chọn, số nhỏ nhất về nhất.', 'Chọn trùng nhau thì cùng về bét.', 'Chơi 2 người: số lớn hơn thắng, trừ khi hai số liền nhau thì số nhỏ hơn thắng.'],
     duel: 'Số lớn hơn thắng. Hai số liền nhau thì số nhỏ thắng.',
     pick: 'Chọn một số', yours: (n) => `Bạn chọn số ${n}`, chose: (n) => `số ${n}`,
+  },
+  'anh-gi': {
+    name: 'Ảnh Gì Đây', line: 'Ảnh thật mờ rồi rõ dần, ai gọi tên đúng trước thì thắng.',
+    rules: ['Chủ phòng chọn chủ đề. Mọi máy hiện cùng một tấm ảnh, lúc đầu bị mờ.', 'Gõ tên thứ trong ảnh, không cần dấu. Đoán sai được đoán lại.', 'Nửa sau có gợi ý số chữ cái.', 'Ai đúng nhanh nhất về nhất. Hết 30 giây chưa đoán được thì về bét.'],
+    option: 'Chủ đề', options: { mix: 'Trộn hết', animal: 'Động vật', food: 'Đồ ăn', thing: 'Đồ vật', vehicle: 'Xe cộ, máy bay, tàu', vietnam: 'Địa danh Việt Nam', world: 'Địa danh thế giới' },
+    photo: 'Ảnh cần đoán', credit: (by) => `Ảnh: ${by}, CC BY 2.0`,
+  },
+  'bat-song': {
+    name: 'Bắt Sóng', line: 'Một người gợi ý, cả nhóm đoán điểm bí mật nằm ở đâu trên thang.',
+    rules: ['Mỗi ván có một thang giữa hai thái cực, ví dụ từ Lạnh tới Nóng, và một điểm bí mật trên đó.', 'Chỉ người gợi ý thấy điểm đó. Họ viết một gợi ý, ví dụ "cà phê sữa đá". Không được dùng số.', 'Những người khác kéo thanh tới chỗ mình đoán. Ai gần nhất về nhất.', 'Người gợi ý được tính theo độ lệch trung bình của cả nhóm, nên gợi ý càng rõ càng lợi. Ván sau đổi người.', 'Chơi 2 người: cả hai cùng viết gợi ý, rồi đoán của nhau.'],
+    yours: 'Điểm bí mật của bạn', write: 'Gợi ý của bạn', hint: 'Một thứ nằm đúng chỗ này', wait: (n) => `${n} đang nghĩ gợi ý`, clue: (n) => `Gợi ý của ${n}`, place: 'Kéo tới chỗ bạn đoán', lock: 'Chốt', sent: 'Đã gửi gợi ý.', noClue: 'không kịp gợi ý',
+    off: (n) => (n ? `lệch ${n}` : 'trúng ngay chỗ'), avg: (n) => `người gợi ý, cả nhóm lệch trung bình ${n}`, free: 'không có gợi ý để đoán', target: 'Điểm bí mật',
   },
   'color-hunt': {
     name: 'Color Hunt', line: 'Chạy đi tìm một món đồ đúng màu rồi chụp lại.',

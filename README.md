@@ -29,7 +29,8 @@ The secret key belongs only in Vercel's settings, never in the code. A free Supa
 | `public/catalog.js` | players and round time, used by the finder |
 | `lib/games/` | the rules of each game, with how to add one in `index.js` |
 | `public/screens-more.js` | the same for Color Hunt and the newer games |
-| `data/` | picture puzzles, words, colours, number questions, choices |
+| `data/` | picture puzzles, words, colours, number questions, choices, scales, the photo list |
+| `public/photos/` | photos for Ảnh Gì Đây. Sources and licences: `PHOTO-CREDITS.md` |
 | `lib/room.js`, `lib/score.js` | room, teams, rounds, ranking |
 | `demo/` | the six-phone demo page, not part of the website |
 

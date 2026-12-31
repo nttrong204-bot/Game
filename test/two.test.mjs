@@ -179,3 +179,66 @@ test('word lists are well formed', () => {
   assert.ok(NUMBERS.length > 30 && NUMBERS.every((q) => q.ask && Number.isInteger(q.answer)));
   assert.ok(PAIRS.length > 30 && PAIRS.every((p) => p.length === 2 && p[0] && p[1]));
 });
+
+test('photo guess: theme, answer hidden, credit afterwards, files exist and names say nothing', async () => {
+  const { PHOTOS } = await import('../data/photos.js');
+  const { existsSync } = await import('node:fs');
+  for (const p of PHOTOS) {
+    assert.match(p.file, /^[0-9a-f]{12}$/);
+    assert.ok(existsSync(new URL(`../public/photos/${p.file}.webp`, import.meta.url)), p.file);
+    assert.ok(GAMES['anh-gi'].options.includes(p.theme) && p.answer && Array.isArray(p.also));
+    assert.ok(!p.link || (p.by && p.link.startsWith('https://www.flickr.com/')));
+  }
+  for (const o of GAMES['anh-gi'].options.slice(1)) assert.ok(new Set(PHOTOS.filter((p) => p.theme === o).map((p) => p.answer)).size >= 10, o);
+  const t = await table();
+  await t.go(0, { type: 'startGame', id: 'anh-gi', option: 'animal', step: 0 });
+  t.time.now += 4000;
+  const d = await t.data();
+  assert.equal(d.theme, 'animal');
+  const v = JSON.stringify((await t.see(0)).current.live.data);
+  assert.ok(!v.includes(d.answer) && !v.includes('flickr'));
+  await assert.rejects(t.send(0, 'cái gì đó'), { code: 'guess_wrong' });
+  await assert.rejects(t.send(0, 'con'), { code: 'guess_wrong' });
+  await t.send(1, d.answer.replace(/^con /, '')); t.time.now += 10; await t.send(0, 'con ' + d.answer.replace(/^con /, ''));
+  const last = (await t.see(0)).current.last;
+  assert.equal(last.shown.answer, d.answer); assert.equal(last.shown.by, d.by);
+  assert.equal(last.rows[0].id, t.ids[1]);
+  await t.go(0, { type: 'endGame', step: 1 });
+  await t.go(0, { type: 'startGame', id: 'anh-gi', option: 'nope', step: 2 });
+  assert.ok((await t.see(0)).current.live);
+});
+
+test('Bắt Sóng: only the giver sees the point; closest first, giver on the average', async () => {
+  const t = await table(4);
+  await t.start('bat-song');
+  const d = await t.data(), g = t.ids.indexOf(d.givers[0]), { target } = d.sheets[d.givers[0]], rest = [0, 1, 2, 3].filter((i) => i !== g);
+  assert.equal((await t.see(g)).current.live.data.target, target);
+  assert.ok(!('pair' in (await t.see(rest[0])).current.live.data));
+  await assert.rejects(t.send(rest[0], { stage: 'clue', clue: 'x' }), { code: 'too_late' });
+  await assert.rejects(t.send(g, { stage: 'clue', clue: 'số 70' }), { code: 'clue_number' });
+  await assert.rejects(t.send(g, { stage: 'clue', clue: ' ' }), { code: 'clue' });
+  await t.send(g, { stage: 'clue', clue: 'trà đá' });
+  const v = (await t.see(rest[0])).current.live.data;
+  assert.equal(v.clue, 'trà đá'); assert.ok(!('target' in v));
+  const at = (n) => (target > 50 ? target - n : target + n);
+  await t.send(rest[0], { stage: 'guess', pos: at(2) }); await t.send(rest[1], { stage: 'guess', pos: at(30) }); await t.send(rest[2], { stage: 'guess', pos: at(10) });
+  assert.deepEqual(places(await t.see(0)).map((x) => x[0]), [rest[0], rest[2], g, rest[1]].map((i) => t.ids[i]));
+});
+
+test('Bắt Sóng with two people, and when a clue is missing', async () => {
+  let t = await table();
+  await t.start('bat-song');
+  const { sheets } = await t.data();
+  await t.send(0, { stage: 'clue', clue: 'a' }); await t.send(1, { stage: 'clue', clue: 'b' });
+  assert.equal((await t.see(0)).current.live.data.clue, 'b');
+  await t.send(0, { stage: 'guess', pos: sheets[t.ids[1]].target }); await t.send(1, { stage: 'guess', pos: sheets[t.ids[0]].target > 50 ? 0 : 100 });
+  assert.deepEqual(places(await t.see(0)), [[t.ids[0], 1], [t.ids[1], 2]]);
+
+  t = await table();
+  await t.start('bat-song');
+  await t.send(0, { stage: 'clue', clue: 'a' });
+  t.time.now += 60000;
+  await t.see(0);
+  await t.send(1, { stage: 'guess', pos: 50 });
+  assert.deepEqual(places(await t.see(0)), [[t.ids[0], 1], [t.ids[1], 2]]);
+});

@@ -10,7 +10,7 @@ import { supabaseStore } from './lib/store-supabase.js';
 const { SUPABASE_URL, SUPABASE_SECRET_KEY, PORT = 3000 } = process.env;
 const service = createService(SUPABASE_URL && SUPABASE_SECRET_KEY ? supabaseStore(SUPABASE_URL, SUPABASE_SECRET_KEY) : memoryStore());
 const root = join(import.meta.dirname, 'public');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp' };
 
 createServer(async (req, res) => {
   const send = (status, type, body) => res.writeHead(status, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store' }).end(body);
