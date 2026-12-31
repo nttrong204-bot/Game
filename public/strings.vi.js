@@ -1,0 +1,95 @@
+// Every word on screen. For English: copy to strings.en.js, translate, and import it in app.js.
+export const S = {
+  app: 'Nhất Bét', // working name: change it here and in index.html
+  tagline: 'Trò nhỏ trên điện thoại cho cả nhóm. Mỗi ván một phút, xong là biết ai nhất ai bét.',
+  yourName: 'Tên của bạn', create: 'Tạo phòng mới', code: 'Mã phòng', join: 'Vào phòng', or: 'Đã có mã phòng',
+  room: 'Phòng', invite: 'Gửi link mời', copyCode: 'Chép mã phòng', copied: 'Đã chép', copyFail: (t) => `Gửi bạn bè: ${t}`,
+  inRoom: (n) => `${n} người trong phòng`, you: 'bạn', host: 'chủ phòng', waitHost: 'Chủ phòng sẽ chọn trò và bắt đầu.',
+  findTitle: 'Tìm trò hợp nhóm', people: 'Số người', type: 'Kiểu chơi', time: 'Mỗi ván tối đa', any: 'Sao cũng được', anyTime: 'Bao lâu cũng được',
+  types: { solo: 'Cá nhân', team: 'Chia đội', hosted: 'Board game' },
+  typeHint: { solo: 'Mỗi người tự đấu với tất cả.', team: 'Hai hoặc ba đội đấu với nhau.', hosted: 'Cả nhóm chơi chung, ứng dụng làm quản trò.' },
+  goal: 'Cách tính điểm', goals: { rounds: 'Theo số ván', points: 'Theo điểm đích' }, target: { rounds: 'Chơi mấy ván', points: 'Ai đạt trước' },
+  secs: (s) => (s < 60 ? `${s} giây` : s % 60 ? `${(s / 60).toFixed(1).replace('.', ',')} phút` : `${s / 60} phút`), ptsN: (n) => `${n} điểm`, roundsN: (n) => `${n} ván`,
+  found: (n) => `${n} trò phù hợp`, none: 'Chưa có trò nào hợp. Thử đổi số người, kiểu chơi hoặc thời gian.',
+  range: (a, b) => `${a} đến ${b} người`, less: 'Bớt', more: 'Thêm', back: 'Quay lại',
+  rules: 'Luật chơi', penalty: 'Hình phạt mỗi ván', who: { none: 'Không phạt', last: 'Phạt người bét', notFirst: 'Phạt tất cả trừ người nhất' },
+  penaltyWhat: 'Phạt gì?', penaltyHint: 'Ví dụ: uống một ngụm, hát một câu', penaltyDefault: 'Bị phạt',
+  teamsTitle: 'Chia đội', teamsN: (n) => `${n} đội`, shuffle: 'Chia lại', moveHint: 'Bấm vào một người để chuyển đội. Mỗi đội cần ít nhất hai người.', noTeam: 'Chưa chia',
+  team: { t0: 'Đội Đỏ', t1: 'Đội Xanh', t2: 'Đội Tím' },
+  start: 'Bắt đầu', createAndPlay: 'Tạo phòng chơi trò này', onlyHost: 'Chủ phòng bấm bắt đầu khi mọi người đã sẵn sàng.', roomHas: (n) => `Phòng đang có ${n} người.`,
+  round: (n) => `Ván ${n}`, ready: 'Chuẩn bị', next: 'Ván tiếp theo', again: 'Chơi thêm một ván', finish: 'Đổi trò khác', waitNext: 'Chờ chủ phòng bắt đầu ván tiếp theo.',
+  doneCount: (a, b) => `${a} trên ${b} đã xong`, sitting: 'Bạn sẽ vào từ ván sau.', waitOthers: 'Xong. Chờ những người còn lại.',
+  place: (p, last) => (p === 1 ? 'Nhất' : last ? 'Bét' : p === 2 ? 'Nhì' : p === 3 ? 'Ba' : `Hạng ${p}`),
+  youWere: (p) => `Bạn về ${p.toLowerCase()}`, teamWas: (t, p) => `${t} về ${p.toLowerCase()}`, allSame: 'Cả nhóm hòa nhau', satOut: 'Bạn chưa chơi ván này', champion: (n) => `${n} vô địch`,
+  result: (n) => `Kết quả ván ${n}`, board: 'Bảng xếp hạng', night: 'Tổng kết cả buổi', points: (n) => `${n} điểm`, plus: (n) => `+${n}`,
+  how: 'Mỗi ván, bạn được một điểm cho mỗi người (hoặc đội) về sau bạn.', goalRounds: (a, b) => `${a} trên ${b} ván`, goalPoints: (b) => `Ai đạt ${b} điểm trước thì thắng`,
+  played: 'Trò đã chơi', wins: (names, n) => `${names} nhất sau ${n} ván`,
+  menu: 'Phòng này', close: 'Đóng', kick: 'Mời ra', claim: 'Nhận làm chủ phòng', claimHint: 'Dùng khi chủ phòng mất mạng hoặc hết pin.', stop: 'Dừng trò này', leave: 'Rời phòng', confirm: 'Bấm lần nữa để chắc chắn',
+  offline: 'Mất kết nối, đang thử lại…', loading: 'Đang vào phòng…', send: 'Gửi', noAnswer: 'chưa trả lời', sec: (ms) => `${(ms / 1000).toFixed(2).replace('.', ',')} giây`,
+  errors: {
+    no_room: 'Không tìm thấy phòng này. Kiểm tra lại mã.', name: 'Nhập tên của bạn đã.', name_taken: 'Tên này có người dùng rồi. Chọn tên khác.', full: 'Phòng đã đủ 12 người.',
+    no_seat: 'Bạn không còn ở trong phòng này.', host_only: 'Chỉ chủ phòng làm được việc này.', too_late: 'Chậm mất rồi.', need_players: 'Chưa đủ người cho trò này.', teams_small: 'Mỗi đội cần ít nhất hai người.',
+    next_round: 'Bạn sẽ vào từ ván sau.', guess_wrong: 'Chưa đúng, thử lại.', guard_twice: 'Không được bảo vệ một người hai đêm liền.', draw_full: 'Hết mực rồi. Xóa bớt để vẽ tiếp.', facts_missing: 'Viết đủ ba điều thật và hai điều bịa đã.',
+    busy: 'Nhiều người bấm cùng lúc quá. Thử lại nhé.', network: 'Không kết nối được. Thử lại nhé.', setup: 'Trang web chưa nối với Supabase. Xem file README.', other: 'Có lỗi xảy ra. Thử lại nhé.',
+  },
+};
+
+// One entry per game in lib/games. The rules are a first version, change them freely.
+export const G = {
+  'nhin-hinh': {
+    name: 'Nhìn hình đoán chữ', line: 'Ghép các hình thành một từ hoặc câu quen thuộc.',
+    rules: ['Mọi máy hiện cùng một câu đố bằng hình.', 'Gõ đáp án, không cần dấu. Đoán sai được đoán lại.', 'Ai đúng nhanh nhất về nhất. Hết giờ chưa đoán được thì về bét.'],
+    ask: 'Đây là chữ gì?', answer: 'Đáp án', right: 'Đúng rồi!',
+  },
+  'doan-chu': {
+    name: 'Gợi ý đoán chữ', line: 'Cả đội gợi ý, một người đoán, càng nhiều càng tốt.',
+    rules: ['Từng đội chơi 30 giây. Máy của người đoán giấu từ, các máy khác đều thấy.', 'Đồng đội gợi ý bằng lời, không được nói từ đó.', 'Đoán đúng thì đồng đội bấm Đúng. Khó quá thì bấm Bỏ qua.', 'Đội đoán đúng nhiều từ hơn thắng ván. Ván sau đổi người đoán.'],
+    youGuess: 'Bạn là người đoán', guesser: (n) => `${n} là người đoán`, go: 'Bắt đầu 30 giây', wait: 'Chờ người đoán bấm bắt đầu.', listen: 'Nghe đồng đội gợi ý và nói to đáp án.',
+    clue: 'Gợi ý cho đồng đội, đừng nói từ này', watch: 'Đội bạn đang nghỉ. Để ý xem có ai phạm luật không.', hit: 'Đúng', skip: 'Bỏ qua', hits: (n) => `${n} từ đúng`,
+  },
+  'that-bia': {
+    name: 'Ba thật hai bịa', line: 'Đoán xem điều nào thật, điều nào bịa, và là của ai.',
+    rules: ['Mỗi người viết ba điều thật và hai điều bịa về mình. Chỉ viết một lần cho cả buổi.', 'Đội bạn thấy năm câu của đội khác, đã trộn và giấu tên.', 'Đoán đúng thật hay bịa được 1 điểm. Đoán đúng là của ai được thêm 2 điểm.', 'Cả đội dùng chung một bảng trả lời, ai bấm cũng được. Đội nhiều điểm hơn thắng ván.'],
+    write: 'Viết về bạn', yes: 'Điều thật', no: 'Điều bịa', yesHint: 'Ví dụ: tôi từng ngủ quên ở sân bay', noHint: 'Bịa sao cho dễ tin', save: 'Xong', skip: 'Bỏ qua, chỉ chơi đoán', wrote: (a, b) => `${a} trên ${b} người đã viết`, privacy: 'Chưa ai thấy bạn viết gì. Tên chỉ hiện khi lật đáp án, và tất cả bị xóa cùng phòng.',
+    about: (t) => `Chuyện của ${t}`, truth: 'Thật', lie: 'Bịa', whose: 'Của ai?', done: 'Chốt cho cả đội', score: (n) => `${n} điểm đoán`,
+  },
+  'co-bay': {
+    name: 'Cò bay qua tre', line: 'Bấm để vỗ cánh, bay qua càng nhiều khe tre càng tốt.',
+    rules: ['Mọi người bay cùng một rừng tre trong 30 giây.', 'Bấm vào màn hình để vỗ cánh. Rơi hoặc va vào tre thì bay lại từ đầu.', 'Tính lần bay xa nhất. Bằng nhau thì ai trụ lâu hơn đứng trên.'],
+    tap: 'Bấm để bay', best: (n) => `Xa nhất: ${n}`, score: (n) => `${n} khe tre`,
+  },
+  've-doan': {
+    name: 'Vẽ hình đoán chữ', line: 'Một người vẽ, cả đội đoán, không ai được nói gợi ý.',
+    rules: ['Các đội nhận cùng một từ. Mỗi đội có một người vẽ, chỉ máy người đó thấy từ.', 'Người vẽ không được nói và không được viết chữ.', 'Đồng đội gõ đáp án, không cần dấu. Đội đoán ra trước thắng ván. Ván sau đổi người vẽ.'],
+    draw: 'Hãy vẽ', guess: (n) => `${n} đang vẽ. Đây là gì?`, clear: 'Xóa hết', colors: ['Đen', 'Đỏ', 'Xanh', 'Vàng'], solved: 'Đội bạn đoán ra rồi!',
+  },
+  'ma-soi': {
+    name: 'Ma Sói', line: 'Dân làng tìm sói trước khi sói ăn hết làng. Ứng dụng làm quản trò.',
+    rules: ['Mỗi máy chỉ hiện vai của người đó. Đừng cho ai xem.', 'Ban đêm ai cũng phải bấm một tên, kể cả dân làng, để không lộ ai có vai.', 'Sáng ra cả làng bàn bạc rồi bỏ phiếu treo cổ một người. Hòa phiếu thì không ai bị treo.', 'Sói thắng khi số sói bằng số người còn lại. Làng thắng khi hết sói. Cả phe thắng cùng về nhất, kể cả người đã chết.', 'Từ 7 người có 2 sói và thêm phù thủy. Từ 10 người có 3 sói.'],
+    role: { wolf: 'Ma sói', seer: 'Tiên tri', guard: 'Bảo vệ', witch: 'Phù thủy', villager: 'Dân làng' },
+    job: { wolf: 'Mỗi đêm cùng bầy sói chọn một người để cắn.', seer: 'Mỗi đêm soi một người xem có phải sói không.', guard: 'Mỗi đêm che chở một người, có thể là chính mình. Không được chọn một người hai đêm liền.', witch: 'Có một bình cứu và một bình độc, mỗi bình dùng một lần.', villager: 'Không có phép gì. Ban ngày hãy tìm ra sói.' },
+    yourRole: 'Vai của bạn', ok: 'Tôi đã nhớ vai', inPlay: 'Trong ván này có', pack: (n) => `Bầy sói: ${n}`, peek: 'Xem lại vai của tôi',
+    night: (n) => `Đêm thứ ${n}`, ask: { wolf: 'Cắn ai đêm nay?', seer: 'Soi ai đêm nay?', guard: 'Bảo vệ ai đêm nay?', witch: 'Bạn nghi ai là sói? Lát nữa mới tới lượt bình thuốc.', villager: 'Bạn nghi ai là sói?' }, justGuess: 'Chỉ để không lộ vai, không ảnh hưởng ván chơi.',
+    chose: (n) => `Bạn chọn ${n}`, agree: 'Bầy sói cần chọn cùng một người.', wolfPick: (a, b) => `${a} chọn ${b}`, seen: (n, w) => (w ? `${n} là sói` : `${n} không phải sói`), sleep: 'Cả làng đang ngủ…',
+    witchTurn: 'Bình thuốc của bạn', bitten: (n) => `Đêm nay sói cắn ${n}.`, noBite: 'Đêm nay sói không cắn ai.', heal: 'Dùng bình cứu', poison: 'Hoặc dùng bình độc với', pass: 'Không dùng', used: 'Đã xong. Chờ trời sáng.',
+    dawn: 'Trời sáng rồi', nobody: 'Đêm qua không ai chết.', died: (n, r) => `${n} đã chết. Vai: ${r}.`, day: 'Cả làng bàn bạc', dayHint: 'Ai là sói? Khi cả làng bấm sẵn sàng thì bỏ phiếu sớm.', ready: 'Sẵn sàng bỏ phiếu', readyN: (a, b) => `${a} trên ${b} người sẵn sàng`,
+    vote: 'Treo cổ ai?', skip: 'Không treo ai', voted: (a, b) => `${a} trên ${b} người đã bỏ phiếu`, hanged: (n, r) => `${n} bị treo cổ. Vai: ${r}.`, noHang: 'Không ai bị treo cổ.', voteLine: (a, b) => `${a} bầu ${b}`, none: 'không ai',
+    dead: 'Bạn đã chết. Giữ im lặng và xem tiếp nhé.', wins: { wolves: 'Ma sói thắng', village: 'Dân làng thắng' }, left: (n) => `Còn ${n} người`,
+    speak: 'Máy này đọc to lời quản trò', say: { role: 'Mọi người xem vai của mình.', night: 'Trời tối rồi. Mọi người chọn một cái tên.', witch: 'Phù thủy thức dậy.', vote: 'Đã đến giờ bỏ phiếu.' },
+  },
+  'phan-xa': {
+    name: 'Nhanh tay', line: 'Màn hình đổi màu là bấm ngay.',
+    rules: ['Chờ màn hình chuyển từ đỏ sang xanh rồi bấm.', 'Bấm nhanh nhất về nhất. Bấm trước khi đổi màu thì về bét.'],
+    wait: 'Chờ…', now: 'Bấm!', early: 'Bấm sớm quá',
+  },
+  'dung-giay': {
+    name: 'Dừng đúng giây', line: 'Đồng hồ bị che, tự đếm trong đầu rồi bấm dừng.',
+    rules: ['Mọi máy hiện một mốc thời gian, ví dụ 6,4 giây.', 'Đồng hồ chạy hai giây rồi bị che. Tự đếm và bấm dừng.', 'Ai lệch ít nhất về nhất.'],
+    target: 'Dừng ở', stop: 'Dừng', off: (ms) => `lệch ${(ms / 1000).toFixed(2).replace('.', ',')} giây`,
+  },
+  'so-doc-nhat': {
+    name: 'Số không đụng hàng', line: 'Chọn số nhỏ nhất mà không ai chọn giống bạn.',
+    rules: ['Mỗi người bí mật chọn một số.', 'Trong những số chỉ có một người chọn, số nhỏ nhất về nhất.', 'Chọn trùng nhau thì cùng về bét.'],
+    pick: 'Chọn một số', yours: (n) => `Bạn chọn số ${n}`, chose: (n) => `số ${n}`,
+  },
+};

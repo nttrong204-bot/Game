@@ -1,0 +1,312 @@
+// The phone's side: home, finder, lobby, rounds, ranking. Each game's own screen is in screens.js.
+import { S, G } from './strings.vi.js';
+import { CATALOG } from './catalog.js';
+import { SCREENS } from './screens.js';
+import { critter, flag, tintOf, TEAM_TINT, COUNT } from './critters.js';
+
+const TIMES = [15, 30, 60, 90, 0];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+let mounts = 0;
+
+export function mount(root, { api, storage, link = () => null, code: startCode = '', onNews, onView }) {
+  const uid = 'm' + ++mounts;
+  const seatOf = () => storage.get('seat') ?? null; // { code, token }
+  const ui = {
+    screen: 'home', view: null, version: null, msg: '', offline: false, sure: null,
+    find: { people: 4, type: '', goal: 'rounds', target: { rounds: 5, points: 10 }, time: 0 }, touched: false,
+    game: null, who: 'last', prefill: startCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4),
+  };
+  let timer = null, play = null, drawn = '', spot = '', stopped = false, asking = false, sureTimer = null, wake = null;
+
+  root.classList.add('hub');
+  root.innerHTML = '<main></main><p class="toast" role="status" hidden></p>';
+  const main = root.firstChild, toast = root.lastChild;
+
+  // --- helpers for markup ---
+  const values = new Map(); let nextValue = 0;
+  const h = {
+    S, esc, id: (n) => `${uid}-${n}`,
+    btn(act, label, cls = '', data = {}, extra = '') {
+      const key = String(nextValue++); values.set(key, data);
+      return `<button type="button" class="${cls}" data-act="${act}" data-v="${key}" ${extra}>${label}</button>`;
+    },
+    name: (id) => (S.team[id] ?? ui.view?.players.find((p) => p.id === id)?.name ?? ''),
+    face: (id) => face(id),
+    get view() { return ui.view; },
+    get myTeam() { return ui.view?.current?.last?.teams && Object.keys(ui.view.current.last.teams).find((t) => ui.view.current.last.teams[t].includes(ui.view.me)); },
+  };
+  // Everyone keeps the costume they got when they joined.
+  const looks = (id) => Math.max(0, ui.view?.players.findIndex((p) => p.id === id) ?? 0) % COUNT;
+  const tint = (id) => TEAM_TINT[id] ?? tintOf(looks(id));
+  const face = (id) => (id in TEAM_TINT ? flag(id) : critter(looks(id)));
+  const isHost = () => ui.view?.hostId === ui.view?.me;
+  const here = () => ui.view.players.filter((p) => !p.left);
+  const err = (e) => S.errors[e?.code] ?? S.errors.other;
+  const msg = () => `<p class="msg" data-msg role="status">${esc(ui.msg)}</p>`;
+  const sure = (act, label, data) => h.btn(act, ui.sure === act + (data?.id ?? '') ? S.confirm : label, 'plain', { ...data, sure: act + (data?.id ?? '') });
+  const stepper = (label, key, value, min, max, show = value) => `<div class="field"><span>${label}</span><div class="stepper" role="group" aria-label="${label}">${h.btn('step', '−', '', { key, by: -1, min, max }, `aria-label="${S.less}"${value <= min ? ' disabled' : ''}`)}<output>${show}</output>${h.btn('step', '+', '', { key, by: 1, min, max }, `aria-label="${S.more}"${value >= max ? ' disabled' : ''}`)}</div></div>`;
+  const choice = (label, key, now, list) => `<div class="field wide"><span>${label}</span><div class="choice" role="group" aria-label="${label}">${list.map(([v, text]) => h.btn('choose', text, '', { key, v }, `aria-pressed="${v === now}"`)).join('')}</div></div>`;
+
+  function ranking(rows, { note, teams } = {}) {
+    const n = Math.max(1, ...rows.map((r) => r.points));
+    return `<ol class="rank">${rows.map((r) => `<li class="${r.id === ui.view.me ? 'me' : ''}"><b>${r.rank}</b>${face(r.id)}<div><strong>${esc(h.name(r.id))}</strong>${teams?.[r.id] ? `<small>${teams[r.id].map((id) => esc(h.name(id))).join(', ')}</small>` : ''}<i style="width:${(r.points / n) * 100}%;background:${tint(r.id)}"></i></div><em>${S.points(r.points)}</em></li>`).join('')}</ol>`;
+  }
+  function podium(rows) {
+    const top = rows.filter((r) => r.rank <= 3).slice(0, 3);
+    const seats = [top[1], top[0], top[2]].filter(Boolean);
+    return `<div class="podium">${seats.map((r) => `<div class="r${r.rank}">${face(r.id)}<strong>${esc(h.name(r.id))}</strong><b>${r.rank}</b></div>`).join('')}</div>`;
+  }
+
+  // --- screens ---
+  const poster = () => `<div class="poster" aria-hidden="true">${[7, 1, 3, 5, 0, 8, 9, 2].map(critter).join('')}</div>`;
+  const nameField = () => `<label>${S.yourName}<input id="${h.id('name')}" name="name" maxlength="16" autocomplete="nickname" value="${esc(storage.get('name') ?? '')}"></label>`;
+
+  const homeView = () => `<header class="hero"><h1>${S.app}</h1><p>${S.tagline}</p>${poster()}</header>
+    <section class="panel join">${nameField()}${msg()}
+      ${ui.prefill ? '' : h.btn('create', S.create, 'go wide')}
+      <form data-form="join" class="row"><label>${ui.prefill ? S.code : S.or}<input id="${h.id('code')}" name="code" value="${esc(ui.prefill)}" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7PM"></label><button class="${ui.prefill ? 'go' : 'dark'}">${S.join}</button></form>
+      ${ui.prefill ? h.btn('create', S.create, 'link') : ''}</section>${finder()}`;
+
+  function finder() {
+    const f = ui.find;
+    if (ui.view && !ui.touched) f.people = Math.max(2, here().length);
+    const list = CATALOG.filter((g) => f.people >= g.min && f.people <= g.max && (!f.type || g.type === f.type) && (!f.time || g.time <= f.time));
+    return `<section class="panel find"><h2>${S.findTitle}</h2><div class="fields">
+      ${stepper(S.people, 'people', f.people, 2, 12)}
+      ${stepper(S.target[f.goal], 'target', f.target[f.goal], 1, f.goal === 'points' ? 50 : 20, f.goal === 'points' ? S.ptsN(f.target.points) : S.roundsN(f.target.rounds))}
+      ${choice(S.type, 'type', f.type, [['', S.any], ...Object.entries(S.types)])}${f.type ? `<p class="hint">${S.typeHint[f.type]}</p>` : ''}
+      ${choice(S.goal, 'goal', f.goal, Object.entries(S.goals))}
+      ${choice(S.time, 'time', f.time, TIMES.map((t) => [t, t ? S.secs(t) : S.anyTime]))}</div>
+      <h3 aria-live="polite">${list.length ? S.found(list.length) : S.none}</h3>
+      <ul class="games">${list.map((g) => `<li>${h.btn('open', `<strong>${G[g.id].name}</strong><span>${G[g.id].line}</span><small><b class="type is-${g.type}">${S.types[g.type]}</b> ${S.secs(g.time)}, ${S.range(g.min, g.max)}</small>`, 'game', { id: g.id })}</li>`).join('')}</ul></section>`;
+  }
+
+  function teamsPanel() {
+    const v = ui.view, ids = ['t0', 't1', 't2'].slice(0, v.teamCount), none = here().filter((p) => !ids.includes(v.teams[p.id]));
+    const person = (p) => (isHost() || p.id === v.me ? h.btn('do', `${face(p.id)}${esc(p.name)}`, 'person', { type: 'moveTeam', id: p.id }) : `<span class="person">${face(p.id)}${esc(p.name)}</span>`);
+    return `<h3>${S.teamsTitle}</h3>${isHost() ? `<div class="choice">${[2, 3].map((n) => h.btn('do', S.teamsN(n), '', { type: 'splitTeams', count: n }, `aria-pressed="${n === v.teamCount}"${here().length < n * 2 ? ' disabled' : ''}`)).join('')}${h.btn('do', S.shuffle, '', { type: 'splitTeams', count: v.teamCount })}</div>` : ''}
+      <div class="teams">${ids.map((t) => `<div class="team ${t}"><h4>${S.team[t]}</h4>${here().filter((p) => v.teams[p.id] === t).map(person).join('')}</div>`).join('')}</div>
+      ${none.length ? `<p>${S.noTeam}: ${none.map((p) => esc(p.name)).join(', ')}</p>` : ''}<p class="hint">${S.moveHint}</p>`;
+  }
+
+  function gameView() {
+    const g = CATALOG.find((x) => x.id === ui.game), t = G[g.id], f = ui.find, n = ui.view ? here().length : 0;
+    return `<header class="bar">${h.btn('back', S.back, 'plain')}${ui.view ? `<b>${S.room} ${ui.view.code}</b>` : ''}</header>
+      <section class="panel detail"><h1>${t.name}</h1><p>${t.line}</p><p class="chips"><b class="type is-${g.type}">${S.types[g.type]}</b><span>${S.secs(g.time)}</span><span>${S.range(g.min, g.max)}</span></p>
+      <h3>${S.rules}</h3><ul class="rules">${t.rules.map((r) => `<li>${r}</li>`).join('')}</ul>
+      ${ui.view && g.type === 'team' ? teamsPanel() : ''}
+      ${ui.view && !isHost() ? `<p class="hint">${S.onlyHost}</p>` : ui.view ? `<div class="fields">${choice(S.goal, 'goal', f.goal, Object.entries(S.goals))}
+        ${stepper(S.target[f.goal], 'target', f.target[f.goal], 1, f.goal === 'points' ? 50 : 20, f.goal === 'points' ? S.ptsN(f.target.points) : S.roundsN(f.target.rounds))}
+        ${choice(S.penalty, 'who', ui.who, Object.entries(S.who))}
+        ${ui.who === 'none' ? '' : `<label>${S.penaltyWhat}<input id="${h.id('penalty')}" name="penalty" maxlength="60" placeholder="${S.penaltyHint}" value="${esc(storage.get('penalty') ?? '')}"></label>`}</div>
+        ${msg()}${n < g.min || n > g.max ? `<p>${S.roomHas(n)} ${S.errors.need_players}</p>` : ''}${h.btn('start', S.start, 'go wide', { id: g.id }, n < g.min || n > g.max ? 'disabled' : '')}`
+        : `${nameField()}${msg()}${h.btn('create', S.createAndPlay, 'go wide')}`}</section>`;
+  }
+
+  const roomBar = () => `<header class="bar"><b class="code">${ui.view.code}</b>${ui.view.current ? `<span>${G[ui.view.current.gameId].name}</span>` : `<span>${S.app}</span>`}${h.btn('menu', S.menu, 'plain')}</header>${ui.offline ? `<p class="offline">${S.offline}</p>` : ''}`;
+
+  function lobbyView() {
+    const v = ui.view;
+    return `${roomBar()}<section class="lobby"><p>${S.code}</p><p class="roomcode">${v.code}</p><p class="row center">${link(v.code) ? h.btn('invite', S.invite, 'dark') : ''}${h.btn('copy', S.copyCode, 'plain')}</p>
+      <h2>${S.inRoom(here().length)}</h2><ul class="crowd">${here().map((p) => `<li>${face(p.id)}<span>${esc(p.name)}</span><small>${[p.id === v.me && S.you, p.id === v.hostId && S.host].filter(Boolean).join(', ')}</small></li>`).join('')}</ul>${isHost() ? '' : `<p>${S.waitHost}</p>`}</section>
+      ${v.night.rounds ? `<section class="panel"><h2>${S.night}</h2>${ranking(v.night.standings)}<h3>${S.played}</h3><ul class="played">${v.history.map((x) => `<li><strong>${G[x.gameId].name}</strong> ${esc(S.wins(x.winners.map(h.name).join(', '), x.rounds))}</li>`).join('')}</ul></section>` : ''}
+      ${finder()}`;
+  }
+
+  function restView() {
+    const v = ui.view, c = v.current, { last } = c, scr = SCREENS[c.gameId];
+    const mine = last.rows.find((r) => r.id === (last.teams ? h.myTeam : v.me)), hit = last.rows.filter((r) => r.penalty);
+    const over = c.goal === 'points' ? c.standings[0].points >= c.target : c.played >= c.target;
+    const same = last.rows.every((r) => r.place === 1), place = mine && S.place(mine.place, mine.last);
+    const champs = c.standings.filter((r) => r.rank === 1).map((r) => h.name(r.id)).join(', ');
+    return `${roomBar()}<section class="verdict ${!mine ? '' : same ? '' : mine.place === 1 ? 'win' : mine.penalty ? 'lose' : ''}"><p>${S.result(c.played)}</p><h1>${!mine ? S.satOut : same ? S.allSame : last.teams ? S.teamWas(h.name(mine.id), place) : S.youWere(place)}</h1>${mine?.penalty ? `<p class="fine">${esc(c.penalty || S.penaltyDefault)}</p>` : ''}</section>
+      <section class="panel">${scr.show(last.shown, h)}<ol class="round">${last.rows.map((r) => `<li class="${r.penalty ? 'hit' : ''}"><b>${S.place(r.place, r.last)}</b>${face(r.id)}<div><strong>${esc(h.name(r.id))}</strong><small>${esc(scr.note(r.id, last.shown, h))}</small></div><em>${S.plus(r.points)}</em></li>`).join('')}</ol>
+      ${hit.length && c.who !== 'none' ? `<p class="fineall"><b>${esc(c.penalty || S.penaltyDefault)}</b>: ${esc(hit.map((r) => h.name(r.id)).join(', '))}</p>` : ''}
+      ${msg()}${isHost() ? `<p class="pair">${h.btn('do', over ? S.finish : S.next, 'go', { type: over ? 'endGame' : 'nextRound' })}${h.btn('do', over ? S.again : S.finish, 'plain', { type: over ? 'nextRound' : 'endGame' })}</p>` : `<p class="hint">${S.waitNext}</p>`}</section>
+      <section class="stand"><h2>${over ? esc(S.champion(champs)) : S.board}</h2>${podium(c.standings)}${ranking(c.standings, { teams: last.teams })}<p class="hint">${c.goal === 'points' ? S.goalPoints(c.target) : S.goalRounds(c.played, c.target)}. ${S.how}</p></section>`;
+  }
+
+  function liveView() {
+    const v = ui.view, c = v.current, l = c.live;
+    if (l.phase === 'ready') return `${roomBar()}<section class="stage ready"><p>${S.round(l.n)}. ${S.ready}</p><p class="count" data-count></p><h1>${G[c.gameId].name}</h1><p>${G[c.gameId].line}</p></section>`;
+    if (!l.playing) return `${roomBar()}<section class="stage"><p class="big">${S.sitting}</p></section>`;
+    return `${roomBar()}<div class="time"><i></i></div><section class="stage" data-game="${c.gameId}">${SCREENS[c.gameId].html(l, h)}</section><p class="done" data-done></p>`;
+  }
+
+  function menuView() {
+    const v = ui.view;
+    return `<header class="bar"><b class="code">${v.code}</b><span>${S.menu}</span>${h.btn('menu', S.close, 'plain')}</header><section class="panel"><h2>${S.inRoom(here().length)}</h2>
+      <ul class="people">${here().map((p) => `<li>${face(p.id)}<strong>${esc(p.name)}</strong><small>${[p.id === v.me && S.you, p.id === v.hostId && S.host].filter(Boolean).join(', ')}</small>${isHost() && p.id !== v.me ? sure('kick', S.kick, { id: p.id }) : ''}</li>`).join('')}</ul>${msg()}
+      ${link(v.code) ? h.btn('invite', S.invite, 'dark wide') : h.btn('copy', S.copyCode, 'dark wide')}
+      ${isHost() ? (v.current ? sure('endGame', S.stop) : '') : `${sure('claimHost', S.claim)}<p class="hint">${S.claimHint}</p>`}${sure('leave', S.leave)}</section>`;
+  }
+
+  // --- drawing ---
+  function pageKey() {
+    const c = ui.view?.current, l = c?.live;
+    if (!ui.view) return seatOf() ? 'loading' : ui.game ? 'game' : 'home';
+    if (ui.menu) return 'menu';
+    if (l?.phase === 'play' && l.playing) return `play.${c.gameId}.${l.n}.${SCREENS[c.gameId].key?.(l, ui.view.me) ?? ''}`;
+    if (l) return `${l.phase}.${l.n}`;
+    return c ? 'rest.' + c.played : ui.game ? 'game' : 'lobby';
+  }
+  function draw(force) {
+    const key = pageKey(), l = ui.view?.current?.live;
+    if (!force && key === drawn && key.startsWith('play.')) return patch(l);
+    if (play?.stop) play.stop();
+    play = null;
+    // Keep what someone is typing, and where they were on the page.
+    const fields = new Map([...main.querySelectorAll('input')].map((i) => [i.id, [i.value, i === document.activeElement, i.selectionStart]]));
+    const top = root.scrollTop, same = key === drawn;
+    const open = [...main.querySelectorAll('details')].map((d) => d.open);
+    values.clear();
+    main.innerHTML = key === 'loading' ? `<p class="big loading">${ui.offline ? S.offline : S.loading}</p>` : key === 'home' ? homeView() : key === 'menu' ? menuView() : key === 'game' ? gameView()
+      : key === 'lobby' ? lobbyView() : l ? liveView() : restView();
+    if (same) {
+      for (const i of main.querySelectorAll('input')) { const f = fields.get(i.id); if (f) { i.value = f[0]; if (f[1]) { i.focus({ preventScroll: true }); i.setSelectionRange(f[2], f[2]); } } }
+      main.querySelectorAll('details').forEach((d, k) => { if (k in open) d.open = open[k]; });
+    }
+    // A redraw inside the same round, or the same page, keeps its place.
+    const now = key.startsWith('play.') ? ['play', l.n, l.data.stage, l.data.night].join() : key;
+    root.scrollTop = now === spot ? top : 0;
+    spot = now;
+    drawn = key;
+    if (key.startsWith('play.')) {
+      const el = main.querySelector('.stage'), n = l.n;
+      play = SCREENS[ui.view.current.gameId].start?.({ el, live: l, h, redraw: () => draw(true), send: (value, quiet) => send(n, value, quiet) }) ?? {};
+      patch(l);
+    } else if (key.startsWith('rest.')) SCREENS[ui.view.current.gameId].shown?.(main);
+    ui.msg = '';
+  }
+  function patch(l) {
+    play?.update?.(l);
+    const done = main.querySelector('[data-done]');
+    if (done && !(l.data.stage || 'on' in l.data || SCREENS[ui.view.current.gameId].quiet)) done.textContent = S.doneCount(l.done.length, l.total);
+    const wrote = main.querySelector('[data-wrote]');
+    if (wrote) wrote.textContent = G['that-bia'].wrote(l.data.wrote.length, here().length);
+  }
+  const clock = setInterval(() => {
+    const l = ui.view?.current?.live; if (!l) return;
+    const count = main.querySelector('[data-count]'), bar = main.querySelector('.time i'), now = performance.now();
+    if (count) count.textContent = Math.max(1, Math.ceil((l.startsAt - now) / 1000));
+    if (bar) { const left = l.data?.turnEndsIn != null ? l.turnEndsAt - now : 'on' in (l.data ?? {}) ? null : l.endsAt - now; bar.parentNode.hidden = left === null; bar.style.transform = `scaleX(${Math.max(0, Math.min(1, left / (l.data?.turnLength ?? (l.data?.turnEndsIn != null ? 30000 : l.length))))})`; }
+  }, 100);
+
+  function say(text) { toast.textContent = text; toast.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { toast.hidden = true; }, 3500); }
+  function complain(e) {
+    const el = main.querySelector('[data-msg]');
+    if (el) { el.textContent = err(e); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); } else say(err(e));
+  }
+
+  // --- talking to the server ---
+  function take(out) {
+    if (out.same || stopped) return;
+    const num = (x) => +String(x ?? 0).split('.')[0];
+    if (ui.version && num(out.version) < num(ui.version)) return; // an older answer that arrived late
+    const l = out.view.current?.live, now = performance.now(), was = ui.view?.current?.live;
+    if (l) { l.startsAt = now + l.startsIn; l.endsAt = now + l.endsIn; l.turnEndsAt = now + (l.data?.turnEndsIn ?? 0); l.length = was && was.n === l.n && was.length >= l.endsIn && was.stage === l.data?.stage ? was.length : l.endsIn; l.stage = l.data?.stage; }
+    if (!ui.view?.current && out.view.current) { ui.game = null; ui.menu = false; }
+    ui.view = out.view; ui.version = out.version; ui.offline = false;
+    keepAwake();
+    draw(); onView?.(ui.view);
+  }
+  const forget = () => { storage.set('seat', null); ui.view = ui.version = null; ui.menu = false; ui.game = null; drawn = ''; };
+  async function look() {
+    const seat = seatOf();
+    if (!seat || asking || stopped) return;
+    asking = true;
+    try { const out = await api({ op: 'view', ...seat, since: ui.version }); if (ui.offline) { ui.offline = false; draw(true); } take(out); }
+    catch (e) {
+      if (['no_room', 'no_seat'].includes(e?.code)) { forget(); ui.msg = err(e); draw(true); }
+      else if (!ui.offline) { ui.offline = true; if (!drawn.startsWith('play.')) draw(true); }
+    }
+    asking = false;
+    plan();
+  }
+  function plan() {
+    clearTimeout(timer);
+    if (stopped || !seatOf() || document.hidden) return;
+    const l = ui.view?.current?.live, now = performance.now();
+    let wait = l?.phase === 'play' ? SCREENS[ui.view.current.gameId].poll ?? 1500 : 1500;
+    // Ask again right when a round starts, a turn runs out, or time is up.
+    if (l && !ui.offline) for (const t of [l.startsAt + 40, l.turnEndsAt + 60, l.endsAt + 1260]) if (t > now) wait = Math.min(wait, t - now);
+    timer = setTimeout(look, ui.offline ? 3000 : wait);
+  }
+  async function act(action) {
+    const seat = seatOf();
+    try {
+      const out = await api({ op: 'act', ...seat, action: { step: ui.view?.step, ...action } });
+      if (out.left) { forget(); draw(true); } else take(out);
+      onNews?.(); plan();
+      return true;
+    } catch (e) {
+      if (e?.code === 'too_late' && action.type !== 'input') { look(); return false; }
+      if (['no_room', 'no_seat'].includes(e?.code)) { forget(); draw(true); }
+      complain(e);
+      if (e?.code === 'too_late') look();
+      return false;
+    }
+  }
+  const send = (n, value, quiet) => act({ type: 'input', n, value }).then((ok) => ok || (quiet && true));
+  async function enter(body) {
+    const name = main.querySelector('[name=name]')?.value ?? '';
+    storage.set('name', name);
+    try {
+      const out = await api({ ...body, name });
+      storage.set('seat', { code: out.view.code, token: out.token });
+      ui.version = null; ui.prefill = ''; ui.touched = false;
+      take(out); onNews?.(); plan();
+    } catch (e) { complain(e); }
+  }
+  async function keepAwake() {
+    if (wake || !ui.view?.current || !navigator.wakeLock) return;
+    try { wake = true; wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } catch { wake = null; }
+  }
+  async function copy(text) { try { await navigator.clipboard.writeText(text); say(S.copied); } catch { say(S.copyFail(text)); } }
+
+  const on = {
+    step({ key, by, min, max }) {
+      const f = ui.find, clamp = (n) => Math.max(min, Math.min(max, n));
+      if (key === 'people') { f.people = clamp(f.people + by); ui.touched = true; } else f.target[f.goal] = clamp(f.target[f.goal] + by);
+      draw(true);
+    },
+    choose({ key, v }) { if (key === 'who') ui.who = v; else ui.find[key] = v; draw(true); },
+    open({ id }) { ui.game = id; draw(true); },
+    back() { ui.game = null; draw(true); },
+    menu() { ui.menu = !ui.menu; draw(true); },
+    create: () => enter({ op: 'create' }),
+    invite() { const url = link(ui.view.code); if (navigator.share) navigator.share({ title: S.app, url }).catch(() => {}); else copy(url); },
+    copy: () => copy(ui.view.code),
+    start({ id }) {
+      const penalty = main.querySelector('[name=penalty]')?.value ?? '';
+      storage.set('penalty', penalty);
+      const { goal, target } = ui.find;
+      return act({ type: 'startGame', id, goal, target: target[goal], who: ui.who, penalty });
+    },
+    do: (action) => act(action),
+    kick: ({ id }) => act({ type: 'kick', id }), claimHost: () => act({ type: 'claimHost' }), leave: () => act({ type: 'leave' }),
+    endGame: async () => { ui.menu = false; await act({ type: 'endGame' }); },
+    send: ({ value }) => send(ui.view.current.live.n, value),
+  };
+  root.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+    const { sure: ask, ...data } = values.get(b.dataset.v) ?? {};
+    if (ask && ui.sure !== ask) { ui.sure = ask; clearTimeout(sureTimer); sureTimer = setTimeout(() => { ui.sure = null; if (ui.menu) draw(true); }, 3000); return draw(true); }
+    ui.sure = null;
+    const slow = ['create', 'start', 'do', 'send', 'kick', 'leave', 'endGame', 'claimHost'].includes(b.dataset.act);
+    if (slow) b.disabled = true;
+    await on[b.dataset.act](data);
+    if (slow && b.isConnected) b.disabled = false;
+  });
+  root.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target, kind = form.dataset.form, data = Object.fromEntries(new FormData(form));
+    if (kind === 'join') return enter({ op: 'join', code: data.code });
+    if (kind === 'facts') return send(ui.view.current.live.n, { yes: [data.yes0, data.yes1, data.yes2], no: [data.no0, data.no1] });
+    if (kind === 'answer' && data.answer.trim()) { const ok = await send(ui.view.current.live.n, data.answer); if (!ok) form.querySelector('input')?.select(); }
+  });
+  const seen = () => { if (!document.hidden) look(); };
+  document.addEventListener('visibilitychange', seen);
+  draw(true); look();
+  return { look, get view() { return ui.view; }, stop() { stopped = true; clearTimeout(timer); clearInterval(clock); play?.stop?.(); document.removeEventListener('visibilitychange', seen); } };
+}

@@ -1,0 +1,7 @@
+{
+  "name": "party-game-hub",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "dev": "node server.mjs", "test": "node --test test/*.test.mjs" }
+}
