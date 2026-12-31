@@ -128,7 +128,8 @@ test('drawing: word only to drawers, lines only to the team, fastest team wins',
   await t.go(0, { type: 'splitTeams', count: 2 });
   const by = await teamsOf(t);
   await t.start('ve-doan', { who: 'last' }); t.play();
-  const { word, drawers } = await t.data();
+  const { words, drawers } = await t.data(), word = words.t0;
+  assert.equal(words.t1, word);
   const roles = Object.fromEntries(Object.entries(by).map(([k, xs]) => [k, { draw: xs.find((i) => t.ids[i] === drawers[k]), guess: xs.find((i) => t.ids[i] !== drawers[k]) }]));
   const { t0, t1 } = roles;
   await t.send(t0.draw, { lines: [[0, 10, 10, 20, 20]] });
@@ -302,7 +303,8 @@ test('refuses bad input', async () => {
   await assert.rejects(t.s.view({ code: t.code, token: undefined }), { code: 'no_seat' });
   await assert.rejects(t.go(0, { type: 'constructor' }), { code: 'bad_action' });
   await assert.rejects(t.start('constructor'), { code: 'no_game' });
-  await assert.rejects(t.start('so-doc-nhat'), { code: 'need_players' });
+  await t.go(1, { type: 'leave' });
+  await assert.rejects(t.start('phan-xa'), { code: 'need_players' });
   assert.equal((await t.see(0)).current, null);
 });
 

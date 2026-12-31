@@ -49,9 +49,15 @@ async function stageDrawing(live) { // robots can draw only a few things
   const key = 've' + live.n + live.startsAt;
   if (staged === key) return; staged = key;
   const row = await store.get(code), data = row.state.current?.live?.data;
-  if (!data?.drawers || !phones.slice(1).some((p) => Object.values(data.drawers).includes(p.app.view.me))) return;
-  data.word = Object.keys(DRAWINGS)[(live.n - 1) % 3];
+  if (!data?.drawers || data.duel || !phones.slice(1).some((p) => Object.values(data.drawers).includes(p.app?.view?.me))) return;
+  for (const t in data.words) data.words[t] = Object.keys(DRAWINGS)[(live.n - 1) % 3];
   await store.save(code, row.version, row.state);
+}
+function fakePhoto(rgb) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 120;
+  const c = cv.getContext('2d'); c.fillStyle = '#e9e2d6'; c.fillRect(0, 0, 120, 120);
+  c.fillStyle = `rgb(${rgb})`; c.beginPath(); c.arc(60, 60, 42, 0, 7); c.fill();
+  return cv.toDataURL('image/jpeg', .7);
 }
 async function robot(p) {
   const v = p.app.view, c = v?.current, live = c?.live;
@@ -70,12 +76,20 @@ async function robot(p) {
   if (c.gameId === 'co-bay') later(rand(6000, 24000), () => send({ score: Math.floor(rand(0, 7)), ms: Math.round(rand(2000, 9000)) }));
   if (c.gameId === 'doan-chu') {
     if (d.guesser === me && !d.on) later(1800, () => send({ go: true }));
-    else if (d.on && live.unit === d.team && d.guesser !== me) later(rand(2500, 6000), () => send({ k: d.k, hit: Math.random() < .75 }));
+    else if (d.on && d.judge && live.unit === d.team) later(rand(2500, 6000), () => send({ k: d.k, hit: Math.random() < .75 }));
   }
   if (c.gameId === 've-doan') {
-    if (d.word) { let t = 800; for (const line of DRAWINGS[secret.word] ?? []) { later(t, () => send({ lines: [line] })); t += rand(700, 1500); } }
-    else later(rand(12000, 24000), () => send(secret.word));
+    const guessing = d.stage === 'guess', word = secret.words?.[guessing ? Object.keys(live.teams)[(Object.keys(live.teams).indexOf(live.unit) + 1) % Object.keys(live.teams).length] : live.unit];
+    if (d.ready) return;
+    if (d.word) { let t = 800; const known = DRAWINGS[word] ?? DRAWINGS['ngôi nhà']; for (const line of known) { later(t, () => send({ lines: [line] })); t += rand(700, 1500); } if (d.stage) later(t + 500, () => send({ ready: true })); }
+    else later(rand(12000, 24000), () => send(word));
   }
+  if (c.gameId === 'color-hunt') later(rand(9000, 30000), async () => { const rgb = d.rgb.map((v) => Math.max(0, Math.min(255, Math.round(v + rand(-35, 35))))); await send({ rgb, photo: fakePhoto(rgb) }); return send({ done: true }); });
+  if (c.gameId === 'khac-mau') later(rand(18000, 24000), () => send({ score: Math.floor(rand(5, 14)), ms: Math.round(rand(12000, 17000)) }));
+  if (c.gameId === 'nho-day') later(rand(15000, 40000), () => send({ score: Math.floor(rand(3, 9)), ms: Math.round(rand(9000, 15000)), over: true }));
+  if (c.gameId === 'tap-so') { const ms = rand(16000, 32000); later(ms, () => send({ ms })); }
+  if (c.gameId === 'gan-nhat') later(rand(5000, 15000), () => send(String(Math.max(1, Math.round(secret.answer * rand(.6, 1.5))))));
+  if (c.gameId === 'doc-vi') { const i = d.pairs.findIndex((_, k) => d.picks[k] == null); p.busy = ''; if (i >= 0 && !p.wait) { p.wait = true; setTimeout(() => { p.wait = false; }, 1500); later(rand(700, 1300), () => send({ stage: d.stage, i, v: Math.round(Math.random()) })); } }
   if (c.gameId === 'ma-soi' && d.alive.includes(me)) {
     const stage = d.stage + d.night, others = d.alive.filter((id) => id !== me && !d.pack?.includes(id)), any = (list) => list[Math.floor(Math.random() * list.length)];
     const packPick = Object.values(d.packPicks ?? {}).find(Boolean); // wolves follow each other
@@ -92,4 +106,17 @@ async function robot(p) {
     if (!live.teams[live.unit].includes(phones[0].app.view.me)) later(14000, () => send({ done: true }));
   }
 }
-setInterval(() => { if (auto.checked) phones.slice(1).forEach(robot); }, 400);
+// Two people only: the other four leave the room, and come back when the box is cleared.
+const two = document.getElementById('two');
+two.onchange = async () => {
+  two.disabled = true;
+  document.body.classList.toggle('two', two.checked);
+  if (phones.slice(2).some((p) => p.el.classList.contains('on'))) show(phones[0]);
+  for (const p of phones.slice(2)) {
+    const seat = p.storage.get('seat');
+    if (two.checked && seat) { await api({ op: 'act', ...seat, action: { type: 'leave' } }).catch(() => {}); p.storage.set('seat', null); }
+    if (!two.checked && !seat) p.storage.set('seat', { code, token: (await api({ op: 'join', code, name: p.name })).token });
+  }
+  everyone(); two.disabled = false;
+};
+setInterval(() => { if (auto.checked) phones.slice(1).filter((p) => p.storage.get('seat')).forEach(robot); }, 400);

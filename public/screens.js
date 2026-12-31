@@ -7,6 +7,7 @@
 //   show(shown, h)       what everyone sees above the ranking after the round
 //   note(id, shown, h)   the small text beside a player or team in the ranking
 import { G } from './strings.vi.js';
+import { MORE } from './screens-more.js';
 
 const COLORS = ['#2b2f52', '#c2392f', '#1c5fa8', '#f4a62a'];
 const answerForm = (h, label) => `<form data-form="answer" class="answer"><input id="${h.id('answer')}" name="answer" aria-label="${label}" placeholder="${label}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" maxlength="60"><button class="go">${h.S.send}</button></form><p class="msg" data-msg role="status"></p>`;
@@ -40,12 +41,12 @@ const doanChu = {
   poll: 900,
   key: ({ data: d }) => [d.team, d.guesser, d.on, d.k].join(),
   html({ data: d }, h) {
-    const T = G['doan-chu'], me = h.view.me, mine = h.view.current.live.unit === d.team;
-    const scores = `<p class="chips">${d.queue.map((t) => `<span class="tag ${t}">${h.S.team[t]}: ${d.scores[t]?.hits ?? (t === d.team ? d.hits : 0)}</span>`).join('')}</p>`;
-    const who = `<p class="ask">${h.S.team[d.team]}. ${d.guesser === me ? T.youGuess : h.esc(T.guesser(h.name(d.guesser)))}</p>`;
+    const T = G['doan-chu'], me = h.view.me, solo = h.view.current.live.teams[d.team].length === 1;
+    const scores = `<p class="chips">${d.queue.map((t) => `<span class="tag ${t}">${h.esc(h.name(t))}: ${d.scores[t]?.hits ?? (t === d.team ? d.hits : 0)}</span>`).join('')}</p>`;
+    const who = `<p class="ask">${solo ? '' : `${h.S.team[d.team]}. `}${d.guesser === me ? T.youGuess : h.esc(T.guesser(h.name(d.guesser)))}</p>`;
     if (!d.on) return `${who}${d.guesser === me ? h.btn('send', T.go, 'go wide', { value: { go: true } }) : `<p>${T.wait}</p>`}${scores}`;
     return `${who}<p class="clock" data-clock></p>${d.guesser === me ? `<p class="word">?</p><p>${T.listen}</p>` : `<p class="word">${h.esc(d.word)}</p>
-      ${mine ? `<p>${T.clue}</p><p class="pair">${h.btn('send', T.skip, 'plain', { value: { k: d.k, hit: false } })}${h.btn('send', T.hit, 'yes', { value: { k: d.k, hit: true } })}</p>` : `<p>${T.watch}</p>`}`}
+      ${d.judge ? `<p>${T.clue}</p><p class="pair">${h.btn('send', T.skip, 'plain', { value: { k: d.k, hit: false } })}${h.btn('send', T.hit, 'yes', { value: { k: d.k, hit: true } })}</p>` : `<p>${T.watch}</p>`}`}
       <p class="big">${T.hits(d.hits)}</p>${scores}`;
   },
   start({ el, live }) {
@@ -73,16 +74,16 @@ const thatBia = {
         ${[0, 1, 2].map((i) => field('yes', i, T.yes, i ? '' : T.yesHint)).join('')}${[0, 1].map((i) => field('no', i, T.no, i ? '' : T.noHint)).join('')}
         <p class="msg" data-msg role="status"></p><button class="go wide">${T.save}</button></form>${h.btn('send', T.skip, 'link', { value: { skip: true } })}${count}`;
     }
-    return `<h2>${T.about(S.team[d.team])}</h2><ul class="sheet">${d.facts.map((text, i) => {
+    return `<h2>${T.about(h.esc(h.name(d.team)))}</h2><ul class="sheet">${d.facts.map((text, i) => {
       const m = d.marks[i] ?? {};
       const pick = (label, on, value, cls = '') => h.btn('send', label, 'pick ' + cls, { value: { i, ...value } }, `aria-pressed="${on}"${live.mine ? ' disabled' : ''}`);
       return `<li><p>${h.esc(text)}</p><div>${pick(T.truth, m.truth === true, { truth: true }, 'yes')}${pick(T.lie, m.truth === false, { truth: false }, 'no')}</div>
-        <div role="group" aria-label="${T.whose}"><span>${T.whose}</span>${d.people.map((p) => pick(h.esc(h.name(p)), m.who === p, { who: p })).join('')}</div></li>`;
+        ${d.people.length < 2 ? '' : `<div role="group" aria-label="${T.whose}"><span>${T.whose}</span>${d.people.map((p) => pick(h.esc(h.name(p)), m.who === p, { who: p })).join('')}</div>`}</li>`;
     }).join('')}</ul>${live.mine ? `<p class="big">${S.waitOthers}</p>` : h.btn('send', T.done, 'go wide', { value: { done: true } })}`;
   },
   show(s, h) {
     const T = G['that-bia'];
-    return Object.entries(s.sheets).map(([team, facts]) => `<details${team === h.myTeam ? ' open' : ''}><summary>${h.S.team[team]}: ${T.score(s.scores[team])}</summary><ul class="reveal">${facts.map((f) =>
+    return Object.entries(s.sheets).map(([team, facts]) => `<details${team === h.myTeam ? ' open' : ''}><summary>${h.esc(h.name(team))}: ${T.score(s.scores[team])}</summary><ul class="reveal">${facts.map((f) =>
       `<li><b class="${f.truth ? 'yes' : 'no'}">${f.truth ? T.truth : T.lie}</b> ${h.esc(f.text)} <em>${h.esc(h.name(f.by))}</em> ${f.mark.truth === f.truth ? '✓' : '✗'}${f.mark.who === f.by ? '✓✓' : ''}</li>`).join('')}</ul></details>`).join('');
   },
   note: (id, s) => G['that-bia'].score(s.scores[id] ?? 0),
@@ -174,19 +175,20 @@ const coBay = {
 
 const veDoan = {
   poll: 700,
-  key: ({ data: d, mine }) => d.drawer + !!mine + !!d.word,
+  key: ({ data: d, mine }) => [d.stage, d.drawer, !!mine, !!d.word, d.ready].join(),
   html(live, h) {
     const T = G['ve-doan'], d = live.data;
     const canvas = `<canvas class="paper${d.word && !live.mine ? ' pen' : ''}" width="600" height="600"></canvas>`;
-    if (live.mine) return `<p class="big">${T.solved}</p>${canvas}`;
-    if (d.word) return `<p class="ask">${T.draw}: <b class="big">${h.esc(d.word)}</b></p>${canvas}<p class="tools">${T.colors.map((n, i) => `<button type="button" data-color="${i}" aria-label="${n}" aria-pressed="${!i}" style="--c:${COLORS[i]}"></button>`).join('')}<button type="button" class="plain" data-clear>${T.clear}</button></p><p class="msg" data-msg role="status"></p>`;
-    return `<p class="ask">${h.esc(T.guess(h.name(d.drawer)))}</p>${canvas}${answerForm(h, G['nhin-hinh'].answer)}`;
+    if (live.mine) return `<p class="big">${d.stage ? G['nhin-hinh'].right : T.solved}</p>${canvas}`;
+    if (d.ready) return `<p class="big">${h.S.waitOthers}</p><canvas class="paper" width="600" height="600"></canvas>`;
+    if (d.word) return `<p class="ask">${T.draw}: <b class="big">${h.esc(d.word)}</b></p>${canvas}<p class="tools">${T.colors.map((n, i) => `<button type="button" data-color="${i}" aria-label="${n}" aria-pressed="${!i}" style="--c:${COLORS[i]}"></button>`).join('')}<button type="button" class="plain" data-clear>${T.clear}</button></p>${d.stage ? `<button type="button" class="go wide" data-ready>${T.ready}</button>` : ''}<p class="msg" data-msg role="status"></p>`;
+    return `<p class="ask">${h.esc((d.stage ? T.drew : T.guess)(h.name(d.drawer)))}</p>${canvas}${answerForm(h, G['nhin-hinh'].answer)}`;
   },
   start({ el, live, send }) {
     const cv = el.querySelector('canvas');
     let lines = live.data.lines.map((l) => [...l]);
     drawLines(cv, lines);
-    if (!live.data.word || live.mine) return { update: (l) => drawLines(cv, l.data.lines) };
+    if (!live.data.word || live.mine || live.data.ready) return { update: (l) => drawLines(cv, l.data.lines) };
     let color = 0, line = null, queue = [], from = 0, sending = false;
     const at = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height].map((n) => Math.max(0, Math.min(1000, Math.round(n * 1000)))); };
     cv.onpointerdown = (e) => { e.preventDefault(); cv.setPointerCapture(e.pointerId); line = [color, ...at(e)]; lines.push(line); from = 1; drawLines(cv, lines); };
@@ -207,14 +209,15 @@ const veDoan = {
       sending = false;
     };
     const t = setInterval(flush, 500);
-    el.onclick = (e) => {
+    el.onclick = async (e) => {
       const b = e.target.closest('button'); if (!b) return;
+      if ('ready' in b.dataset) { b.disabled = true; if (line) { cut(); line = null; } while (sending || queue.length) { await flush(); await new Promise((r) => setTimeout(r, 60)); } return void send({ ready: true }); }
       if (b.dataset.color) { color = +b.dataset.color; for (const o of el.querySelectorAll('[data-color]')) o.setAttribute('aria-pressed', o === b); }
       if ('clear' in b.dataset) { lines = []; queue = []; line = null; drawLines(cv, lines); send({ clear: true }); }
     };
     return { stop() { clearInterval(t); el.onclick = null; } };
   },
-  show: (s, h) => `<p class="big">${h.esc(s.word)}</p><div class="gallery">${Object.entries(s.lines).map(([t, lines]) => `<figure><canvas class="paper" width="300" height="300" data-lines='${h.esc(JSON.stringify(lines))}'></canvas><figcaption>${h.S.team[t]}, ${h.esc(h.name(s.drawers[t]))}</figcaption></figure>`).join('')}</div>`,
+  show: (s, h) => `${s.duel ? '' : `<p class="big">${h.esc(Object.values(s.words)[0])}</p>`}<div class="gallery">${Object.entries(s.lines).map(([t, lines]) => `<figure><canvas class="paper" width="300" height="300" data-lines='${h.esc(JSON.stringify(lines))}'></canvas><figcaption>${s.duel ? h.esc(s.words[t]) : h.S.team[t]}, ${h.esc(h.name(s.drawers[t]))}</figcaption></figure>`).join('')}</div>`,
   shown: (el) => { for (const cv of el.querySelectorAll('[data-lines]')) drawLines(cv, JSON.parse(cv.dataset.lines)); },
   note: (id, s, h) => (s.answers[id] ? h.S.sec(s.answers[id].at) : h.S.noAnswer),
 };
@@ -254,7 +257,7 @@ const dungGiay = {
 
 const soDocNhat = {
   key: (live) => !!live.mine,
-  html: (live, h) => (live.mine ? `<p class="big">${G['so-doc-nhat'].yours(live.mine.pick)}</p>` : `<p class="ask">${G['so-doc-nhat'].pick}</p><div class="numbers">${Array.from({ length: live.data.top }, (_, i) => h.btn('send', i + 1, 'num', { value: i + 1 })).join('')}</div>`),
+  html: (live, h) => (live.mine ? `<p class="big">${G['so-doc-nhat'].yours(live.mine.pick)}</p>` : `<p class="ask">${G['so-doc-nhat'].pick}</p>${live.data.duel ? `<p>${G['so-doc-nhat'].duel}</p>` : ''}<div class="numbers">${Array.from({ length: live.data.top }, (_, i) => h.btn('send', i + 1, 'num', { value: i + 1 })).join('')}</div>`),
   show: () => '',
   note: (id, s, h) => (s.answers[id] ? G['so-doc-nhat'].chose(s.answers[id].pick) : h.S.noAnswer),
 };
@@ -319,5 +322,5 @@ const maSoi = {
 
 export const SCREENS = {
   'nhin-hinh': nhinHinh, 'doan-chu': doanChu, 'that-bia': thatBia, 'co-bay': coBay, 'ma-soi': maSoi, 've-doan': veDoan,
-  'phan-xa': phanXa, 'dung-giay': dungGiay, 'so-doc-nhat': soDocNhat,
+  'phan-xa': phanXa, 'dung-giay': dungGiay, 'so-doc-nhat': soDocNhat, ...MORE,
 };

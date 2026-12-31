@@ -1,0 +1,180 @@
+// More playing screens. What a screen is: see screens.js.
+import { G } from './strings.vi.js';
+
+const css = (rgb) => `rgb(${rgb.join(',')})`;
+
+// --- Color Hunt ---
+// Reads the middle of a photo. The half of those pixels nearest to the target counts, so a small
+// object on a table still works.
+async function readPhoto(file, target) {
+  let img;
+  try { img = await createImageBitmap(file); } catch {
+    img = new Image(); img.src = URL.createObjectURL(file); await img.decode(); URL.revokeObjectURL(img.src);
+  }
+  const w = img.width, hgt = img.height, cut = Math.min(w, hgt);
+  const paint = (size, part) => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = size;
+    const s = cut * part; cv.getContext('2d').drawImage(img, (w - s) / 2, (hgt - s) / 2, s, s, 0, 0, size, size);
+    return cv;
+  };
+  const px = paint(40, .35).getContext('2d').getImageData(0, 0, 40, 40).data, all = [];
+  for (let i = 0; i < px.length; i += 4) all.push([px[i], px[i + 1], px[i + 2]]);
+  const far = (p) => p.reduce((n, v, i) => n + (v - target[i]) ** 2, 0);
+  const near = all.sort((a, b) => far(a) - far(b)).slice(0, all.length / 2);
+  const rgb = [0, 1, 2].map((k) => Math.round(near.reduce((n, p) => n + p[k], 0) / near.length));
+  const small = paint(120, .8);
+  let photo, q = .7;
+  do { photo = small.toDataURL('image/jpeg', q); q -= .15; } while (photo.length > 12000 && q > 0);
+  return { rgb, photo };
+}
+const colorHunt = {
+  quiet: true,
+  key: ({ mine }) => (mine ? [mine.score, mine.last, mine.done, mine.photo?.length].join() : ''),
+  html({ data: d, mine }, h) {
+    const T = G['color-hunt'], has = mine?.score != null;
+    return `<p class="ask">${T.find}</p><div class="swatch" style="background:${css(d.rgb)}"><b class="big">${d.name}</b></div>
+      ${has ? `<div class="shot"><img src="${mine.photo}" alt=""><i style="background:${css(mine.rgb)}"></i></div><p class="big">${T.best(mine.score)}</p>${mine.last < mine.score ? `<p>${T.last(mine.last)}</p>` : ''}` : ''}
+      ${mine?.done ? `<p>${h.S.waitOthers}</p>` : `<p class="msg" data-msg role="status"></p><label class="camera ${has ? 'again' : ''}"><span data-label>${has ? T.again : T.shoot}</span><input id="${h.id('photo')}" type="file" accept="image/*" capture="environment"></label>${has ? h.btn('send', T.done, 'go wide', { value: { done: true } }) : ''}`}`;
+  },
+  start({ el, live, send, h }) {
+    const input = el.querySelector('input[type=file]'); if (!input) return;
+    input.onchange = async () => {
+      const file = input.files[0]; if (!file) return;
+      const label = el.querySelector('[data-label]'), was = label.textContent;
+      label.textContent = G['color-hunt'].reading;
+      let shot;
+      try { shot = await readPhoto(file, live.data.rgb); } catch { el.querySelector('[data-msg]').textContent = h.S.errors.photo; }
+      if (shot) await send(shot);
+      label.textContent = was; input.value = '';
+    };
+  },
+  show(s, h) {
+    const T = G['color-hunt'], shots = Object.entries(s.answers).filter(([, a]) => a.photo);
+    return `<div class="swatch low" style="background:${css(s.rgb)}"><b class="big">${s.name}</b></div><div class="gallery">${shots.map(([id, a]) => `<figure><img src="${a.photo}" alt="${h.esc(T.photoOf(h.name(id)))}"><figcaption>${h.esc(h.name(id))}, ${T.score(a.score)}</figcaption></figure>`).join('')}</div>`;
+  },
+  note: (id, s, h) => (s.answers[id]?.score != null ? G['color-hunt'].score(s.answers[id].score) : h.S.noAnswer),
+};
+
+// Sends a running score now and then, and once more just before time is up.
+function reporter(live, send) {
+  let best = null, sent = null;
+  const go = () => { if (best && best !== sent) { sent = best; send(best, true); } };
+  const every = setInterval(go, 3000), end = setTimeout(go, Math.max(0, live.endsIn - 30));
+  return { put(run, now) { best = run; if (now) go(); }, stop() { clearInterval(every); clearTimeout(end); } };
+}
+
+// --- Odd Color ---
+const khacMau = {
+  quiet: true,
+  html: () => '<p class="big" data-score></p><div class="tiles" data-tiles></div>',
+  start({ el, live, send }) {
+    const box = el.querySelector('[data-tiles]'), T = G['khac-mau'], out = reporter(live, send), t0 = performance.now();
+    let at = live.mine?.score ?? 0, locked = 0;
+    const draw = () => {
+      const b = live.data.boards[at];
+      el.querySelector('[data-score]').textContent = T.score(at);
+      if (!b) { box.innerHTML = ''; return; }
+      const light = b.lighter ? 48 : 62, odd = light + (b.lighter ? b.diff : -b.diff);
+      box.style.setProperty('--n', b.size);
+      box.innerHTML = Array.from({ length: b.size ** 2 }, (_, i) => `<button type="button" data-i="${i}" aria-label="${T.tile(i + 1)}" style="background:hsl(${b.hue} 55% ${i === b.odd ? odd : light}%)"></button>`).join('');
+    };
+    box.onpointerdown = (e) => {
+      const b = e.target.closest('button'), now = performance.now();
+      if (!b || now < locked || now > t0 + live.endsIn) return;
+      if (+b.dataset.i === live.data.boards[at].odd) { at += 1; out.put({ score: at, ms: now - t0 }); draw(); }
+      else { locked = now + 1000; box.classList.add('locked'); setTimeout(() => box.classList.remove('locked'), 1000); }
+    };
+    draw();
+    return out;
+  },
+  show: () => '',
+  note: (id, s, h) => (s.answers[id] ? G['khac-mau'].score(s.answers[id].score) : h.S.noAnswer),
+};
+
+// --- Repeat It ---
+const nhoDay = {
+  quiet: true,
+  html: (live, h) => `<p class="big" data-say></p><div class="lights">${G['nho-day'].colors.map((n, i) => `<button type="button" class="l${i}" data-i="${i}" aria-label="${n}"></button>`).join('')}</div><p data-info></p>`,
+  key: (live) => !!live.mine?.over,
+  start({ el, live, send, h }) {
+    const T = G['nho-day'], { seq } = live.data, pads = [...el.querySelectorAll('.lights button')], out = reporter(live, send), t0 = performance.now();
+    const text = (say, info) => { el.querySelector('[data-say]').textContent = say; el.querySelector('[data-info]').textContent = info; };
+    if (live.mine?.over) { text(T.score(live.mine.score), h.S.waitOthers); pads.forEach((p) => { p.disabled = true; }); return out; }
+    let best = live.mine?.score ?? 0, ms = live.mine?.ms ?? 0, len = Math.max(3, best + 1), lives = 3, step = -1, timers = [];
+    const after = (t, fn) => timers.push(setTimeout(fn, t));
+    const flash = (i, t) => { pads[i].classList.add('lit'); after(t, () => pads[i].classList.remove('lit')); };
+    const info = () => `${T.score(best)}. ${T.lives(lives)}`;
+    const watch = () => {
+      step = -1; text(T.look, info());
+      const gap = Math.max(300, 520 - len * 20);
+      for (let k = 0; k < len; k++) after(600 + k * gap, () => flash(seq[k], gap * .65));
+      after(600 + len * gap, () => { step = 0; text(T.turn, info()); });
+    };
+    el.querySelector('.lights').onpointerdown = (e) => {
+      const b = e.target.closest('button'); if (!b || step < 0) return;
+      const i = +b.dataset.i; flash(i, 160);
+      if (i !== seq[step]) {
+        lives -= 1; step = -1;
+        if (!lives) { out.put({ score: best, ms, over: true }, true); return text(T.score(best), h.S.waitOthers); }
+        return after(400, watch);
+      }
+      step += 1;
+      if (step < len) return;
+      best = len; ms = Math.round(performance.now() - t0); len += 1; step = -1;
+      const all = len > seq.length;
+      out.put({ score: best, ms, ...(all && { over: true }) }, all);
+      if (!all) after(500, watch);
+    };
+    watch();
+    return { stop() { out.stop(); timers.forEach(clearTimeout); } };
+  },
+  show: () => '',
+  note: (id, s, h) => (s.answers[id] ? G['nho-day'].score(s.answers[id].score) : h.S.noAnswer),
+};
+
+// --- 1 to 20 ---
+const tapSo = {
+  key: (live) => !!live.mine,
+  html: (live, h) => (live.mine ? `<p class="big">${h.S.sec(live.mine.ms)}</p>` : `<p class="big" data-next>${G['tap-so'].next(1)}</p><div class="cells">${live.data.cells.map((n) => `<button type="button" data-n="${n}">${n}</button>`).join('')}</div>`),
+  start({ el, send }) {
+    const box = el.querySelector('.cells'); if (!box) return;
+    const t0 = performance.now(); let next = 1;
+    const tap = (b, e) => {
+      if (!b || +b.dataset.n !== next) return;
+      b.classList.add('gone'); next += 1;
+      if (next > 20) send({ ms: e.timeStamp - t0 }); else el.querySelector('[data-next]').textContent = G['tap-so'].next(next);
+    };
+    box.onpointerdown = (e) => tap(e.target.closest('button'), e);
+    box.onkeydown = (e) => { if (e.code === 'Enter' || e.code === 'Space') tap(e.target.closest('button'), e); };
+  },
+  show: () => '',
+  note: (id, s, h) => (s.answers[id] ? h.S.sec(s.answers[id].ms) : h.S.noAnswer),
+};
+
+// --- Closest Wins ---
+const ganNhat = {
+  key: (live) => !!live.mine,
+  html({ data: d, mine }, h) {
+    const T = G['gan-nhat'];
+    return `<h2>${d.ask}</h2>${mine ? `<p class="big">${T.yours(T.num(mine.n, d.unit))}</p>` : `<form data-form="answer" class="answer"><input id="${h.id('answer')}" name="answer" inputmode="numeric" aria-label="${T.guess}" placeholder="${T.guess}" autocomplete="off" enterkeyhint="send" maxlength="14"><button class="go">${h.S.send}</button></form>${d.unit ? `<p>${d.unit}</p>` : ''}<p class="msg" data-msg role="status"></p>`}`;
+  },
+  show: (s) => `<p>${s.ask}</p><p class="big">${G['gan-nhat'].num(s.answer, s.unit)}</p>`,
+  note: (id, s, h) => (s.answers[id] ? G['gan-nhat'].num(s.answers[id].n, s.unit) : h.S.noAnswer),
+};
+
+// --- Đọc Vị ---
+const docVi = {
+  poll: 1000,
+  key: ({ data: d }) => d.stage + JSON.stringify(d.picks),
+  html({ data: d }, h) {
+    const T = G['doc-vi'], full = d.picks.filter((v) => v != null).length === d.pairs.length;
+    return `<h2>${d.stage === 'self' ? T.self : h.esc(T.guess(h.name(d.about)))}</h2><ul class="duo">${d.pairs.map((pair, i) => `<li>${pair.map((text, v) => h.btn('send', text, 'pick', { value: { stage: d.stage, i, v } }, `aria-pressed="${d.picks[i] === v}"${full ? ' disabled' : ''}`)).join('')}</li>`).join('')}</ul>${full ? `<p class="big">${h.S.waitOthers}</p>` : ''}`;
+  },
+  show(s, h) {
+    const T = G['doc-vi'], n = (id) => h.esc(h.name(id));
+    return Object.keys(s.scores).map((id) => `<details${id === h.view.me ? ' open' : ''}><summary>${T.about(n(id), n(s.about[id]))}: ${T.score(s.scores[id])}</summary><ul class="reveal">${s.pairs.map((pair, i) => { const real = s.self[s.about[id]][i], ok = s.guess[id][i] === real; return `<li><b class="${ok ? 'yes' : 'no'}">${ok ? '✓' : '✗'}</b> ${pair[real]}</li>`; }).join('')}</ul></details>`).join('');
+  },
+  note: (id, s) => G['doc-vi'].score(s.scores[id] ?? 0),
+};
+
+export const MORE = { 'color-hunt': colorHunt, 'khac-mau': khacMau, 'nho-day': nhoDay, 'tap-so': tapSo, 'gan-nhat': ganNhat, 'doc-vi': docVi };

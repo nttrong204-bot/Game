@@ -1,7 +1,7 @@
 # Party game hub (working name: Nhất Bét)
 
 Short party games for a group in one place, each person on their own phone. In Vietnamese.
-Friends open the link, type a room code, and are ranked first to last after every round.
+Every game works from two people up. Friends open the link, type a room code, and are ranked first to last after every round.
 
 ## Try it on your own Wi-Fi
 
@@ -28,7 +28,8 @@ The secret key belongs only in Vercel's settings, never in the code. A free Supa
 | `public/screens.js` | the playing screen of each game |
 | `public/catalog.js` | players and round time, used by the finder |
 | `lib/games/` | the rules of each game, with how to add one in `index.js` |
-| `data/` | picture puzzles, words to draw, words to guess |
+| `public/screens-more.js` | the same for Color Hunt and the newer games |
+| `data/` | picture puzzles, words, colours, number questions, choices |
 | `lib/room.js`, `lib/score.js` | room, teams, rounds, ranking |
 | `demo/` | the six-phone demo page, not part of the website |
 
@@ -38,5 +39,6 @@ The secret key belongs only in Vercel's settings, never in the code. A free Supa
 
 - Phones ask the server for news every 0.7 to 1.5 seconds. That is simple and survives a locked screen.
 - Each phone receives only its own secrets. Reaction, stopwatch and flying results are measured on the phone, so a determined cheater could fake those three.
+- Color Hunt reads the colour on the phone and sends only a small thumbnail. It is dropped from the room when the next round ends or the game is closed.
 - Rooms, including the true and false statements people write, are deleted three days after last use, when the next room is created.
 - Point values and rules are a first version.

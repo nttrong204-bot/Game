@@ -1,0 +1,181 @@
+// Every game with two people, and the newer games.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createService } from '../lib/service.js';
+import { memoryStore } from '../lib/store-memory.js';
+import { alike } from '../lib/color.js';
+import { GAMES } from '../lib/games/index.js';
+import { COLORS } from '../data/colors.js';
+import { NUMBERS } from '../data/numbers.js';
+import { PAIRS } from '../data/pairs.js';
+
+async function table(n = 2) {
+  const time = { now: 1e12 }, store = memoryStore(), s = createService(store, { clock: () => time.now });
+  const seats = [await s.create({ name: 'P0' })], code = seats[0].view.code;
+  for (let i = 1; i < n; i++) seats.push(await s.join({ code, name: 'P' + i }));
+  const go = (i, action) => s.act({ code, token: seats[i].token, action });
+  const see = async (i) => (await s.view({ code, token: seats[i].token })).view;
+  const data = async () => (await store.get(code)).state.current.live.data;
+  const start = async (id) => { await go(0, { type: 'startGame', id, target: 2, step: 0, who: 'last' }); time.now += 4000; };
+  return { go, see, data, start, time, s, code, ids: seats.map((x) => x.view.me), send: (i, value, r = 1) => go(i, { type: 'input', n: r, value }) };
+}
+const places = (v) => v.current.last.rows.map((r) => [r.id, r.place]);
+
+test('every game starts and ends with two people', async () => {
+  for (const [id, game] of Object.entries(GAMES)) {
+    assert.equal(game.min, 2, id);
+    if (id === 'ma-soi' || id === 'doan-chu') continue; // below
+    const t = await table();
+    await t.start(id);
+    assert.ok((await t.see(0)).current.live.data, id);
+    let v;
+    for (let i = 0; i < 6 && (v = await t.see(1)).current.live; i++) t.time.now += 245000;
+    assert.equal(v.current.last.rows.length, 2, id);
+    await t.go(0, { type: 'nextRound', step: 1 });
+    assert.ok((await t.see(1)).current.live, id);
+  }
+});
+
+test('two people: teams of one, and a fourth person makes real teams', async () => {
+  const t = await table(3);
+  await t.start('that-bia');
+  let v = await t.see(0);
+  assert.deepEqual(Object.values(v.current.live.teams).map((x) => x.length), [1, 1, 1]);
+  await t.go(0, { type: 'endGame', step: 1 });
+  await t.s.join({ code: t.code, name: 'P3' });
+  await t.go(0, { type: 'startGame', id: 'that-bia', step: 2 });
+  v = await t.see(0);
+  assert.deepEqual(Object.values(v.current.live.teams).map((x) => x.length), [2, 2]);
+});
+
+test('two people: guess the word', async () => {
+  const t = await table();
+  await t.start('doan-chu');
+  const d = await t.data(), [g1, g2] = d.queue.map((x) => t.ids.indexOf(d.guessers[x]));
+  await t.send(g1, { go: true });
+  const guess = (await t.see(g1)).current.live.data, clue = (await t.see(g2)).current.live.data;
+  assert.equal(guess.word, undefined); assert.equal(guess.judge, false);
+  assert.ok(clue.word); assert.equal(clue.judge, true);
+  await assert.rejects(t.send(g1, { k: 0, hit: true }), { code: 'too_late' });
+  await t.send(g2, { k: 0, hit: true });
+  t.time.now += 30000; await t.see(0);
+  await t.send(g2, { go: true });
+  t.time.now += 30000;
+  const v = await t.see(0);
+  assert.equal(v.current.last.rows[0].id, d.queue[0]);
+  await t.go(0, { type: 'endGame', step: 1 });
+  assert.deepEqual((await t.see(0)).history[0].winners, [t.ids[g1]]);
+});
+
+test('two people: draw at the same time, then guess the other drawing', async () => {
+  const t = await table();
+  await t.start('ve-doan');
+  const { words } = await t.data();
+  assert.notEqual(words.t0, words.t1);
+  const v0 = await t.see(0);
+  assert.equal(v0.current.live.data.word, words.t0);
+  assert.ok(!JSON.stringify(v0).includes(words.t1));
+  await t.send(0, { lines: [[0, 1, 2, 3, 4]] });
+  await t.send(0, { ready: true }); await t.send(1, { ready: true });
+  const v = await t.see(1);
+  assert.equal(v.current.live.data.stage, 'guess');
+  assert.equal(v.current.live.data.lines.length, 1);
+  assert.ok(!JSON.stringify(v).includes(words.t0));
+  await assert.rejects(t.send(1, words.t1), { code: 'guess_wrong' });
+  t.time.now += 500; await t.send(1, words.t0);
+  t.time.now += 500; await t.send(0, words.t1);
+  assert.deepEqual(places(await t.see(0)), [['t1', 1], ['t0', 2]]);
+});
+
+test('two people: truths and lies ask for new ones when used up, no bonus for the obvious name', async () => {
+  const t = await table();
+  await t.start('that-bia');
+  const facts = { yes: ['a', 'b', 'c'], no: ['d', 'e'] };
+  await t.send(0, facts); await t.send(1, facts);
+  await t.send(0, { i: 0, who: t.ids[1] });
+  await t.send(0, { done: true }); await t.send(1, { done: true });
+  assert.equal((await t.see(0)).current.last.shown.scores.t0, 0);
+  await t.go(0, { type: 'nextRound', step: 1 }); t.time.now += 4000;
+  assert.deepEqual((await t.see(0)).current.live.data.wrote, []);
+});
+
+test('two people: higher number wins unless the other is one lower', async () => {
+  for (const [a, b, first] of [[5, 2, 0], [5, 4, 1], [1, 2, 0], [3, 3, null]]) {
+    const t = await table();
+    await t.start('so-doc-nhat'); await t.send(0, a); await t.send(1, b);
+    const { rows } = (await t.see(0)).current.last;
+    if (first === null) assert.ok(rows.every((r) => r.place === 1)); else assert.equal(rows[0].id, t.ids[first], `${a} ${b}`);
+  }
+});
+
+test('Ma Sói with two people: the app plays three villagers and every game ends', async () => {
+  for (let k = 0; k < 15; k++) {
+    const t = await table();
+    await t.start('ma-soi');
+    const { roles } = await t.data();
+    assert.equal(Object.keys(roles).length, 5);
+    let v = await t.see(0);
+    assert.ok(!JSON.stringify(v.current.live.data).includes('"roles":{'));
+    for (let i = 0; i < 400 && v.current.live; i++) { t.time.now += 20000; v = await t.see(i % 2); }
+    assert.ok(['village', 'wolves'].includes(v.current.last.shown.winner));
+    assert.deepEqual(v.current.last.rows.map((r) => r.id).sort(), [...t.ids].sort());
+  }
+});
+
+test('Color Hunt: closest colour wins, best photo counts, photos are private until the end and then dropped', async () => {
+  assert.equal(alike([10, 20, 30], [10, 20, 30]), 100);
+  assert.ok(alike([200, 45, 40], [210, 60, 50]) > alike([200, 45, 40], [236, 122, 28]));
+  assert.equal(alike([255, 0, 0], [0, 0, 255]), 0);
+  const t = await table(), photo = 'data:image/jpeg;base64,/9j/abcd';
+  await t.start('color-hunt');
+  const { rgb } = await t.data(), off = (n) => rgb.map((v) => (v > 127 ? v - n : v + n));
+  for (const bad of [{ rgb, photo: 'data:image/jpeg;base64,"><b>' }, { rgb, photo: 'x' }, { rgb: [1, 2], photo }, { rgb: [1, 2, 999], photo }]) await assert.rejects(t.send(0, bad), { code: 'bad_action' });
+  await t.send(0, { rgb: off(12), photo }); await t.send(0, { rgb: off(90), photo });
+  await t.send(1, { rgb: off(40), photo });
+  assert.ok(!JSON.stringify((await t.see(1)).current.live.data).includes('jpeg'));
+  await t.send(0, { done: true });
+  await assert.rejects(t.send(0, { rgb, photo }), { code: 'too_late' });
+  await t.send(1, { done: true });
+  const v = await t.see(1);
+  assert.deepEqual(places(v), [[t.ids[0], 1], [t.ids[1], 2]]);
+  assert.equal(v.current.last.shown.answers[t.ids[0]].photo, photo);
+  await t.go(0, { type: 'endGame', step: 1 });
+  assert.ok(!JSON.stringify(await t.see(0)).includes('jpeg'));
+});
+
+test('the other new games', async () => {
+  let t = await table(3);
+  await t.start('gan-nhat');
+  const { answer } = await t.data();
+  assert.ok(!('answer' in (await t.see(0)).current.live.data));
+  await assert.rejects(t.send(0, 'abc'), { code: 'number' });
+  await t.send(0, String(answer + 5)); await t.send(1, (answer + 1).toLocaleString('vi')); await t.send(2, String(answer + 5));
+  assert.deepEqual(places(await t.see(0)), [[t.ids[1], 1], [t.ids[0], 2], [t.ids[2], 2]]);
+
+  t = await table();
+  await t.start('khac-mau');
+  await t.send(0, { score: 4, ms: 9000 }); await t.send(1, { score: 4, ms: 8000 }); await t.send(1, { score: 2, ms: 1000 });
+  t.time.now += 26300;
+  assert.deepEqual(places(await t.see(0)), [[t.ids[1], 1], [t.ids[0], 2]]);
+
+  t = await table();
+  await t.start('nho-day');
+  await t.send(0, { score: 0, ms: 0, over: true }); await t.send(1, { score: 5, ms: 9000, over: true });
+  assert.deepEqual(places(await t.see(0)), [[t.ids[1], 1], [t.ids[0], 2]]);
+
+  t = await table(3);
+  await t.start('doc-vi');
+  for (const i of [0, 1, 2]) for (let q = 0; q < 5; q++) await t.send(i, { stage: 'self', i: q, v: i % 2 });
+  let v = await t.see(0);
+  assert.equal(v.current.live.data.about, t.ids[1]);
+  assert.ok(!JSON.stringify(v.current.live.data).includes('self'));
+  for (const i of [0, 1, 2]) for (let q = 0; q < 5; q++) await t.send(i, { stage: 'guess', i: q, v: 1 });
+  v = await t.see(0);
+  assert.deepEqual(v.current.last.shown.scores, { [t.ids[0]]: 5, [t.ids[1]]: 0, [t.ids[2]]: 0 });
+});
+
+test('word lists are well formed', () => {
+  assert.ok(COLORS.every((c) => c.name && c.rgb.length === 3 && c.rgb.every((n) => n >= 0 && n <= 255)));
+  assert.ok(NUMBERS.length > 30 && NUMBERS.every((q) => q.ask && Number.isInteger(q.answer)));
+  assert.ok(PAIRS.length > 30 && PAIRS.every((p) => p.length === 2 && p[0] && p[1]));
+});

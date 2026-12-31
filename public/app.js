@@ -30,15 +30,17 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       const key = String(nextValue++); values.set(key, data);
       return `<button type="button" class="${cls}" data-act="${act}" data-v="${key}" ${extra}>${label}</button>`;
     },
-    name: (id) => (S.team[id] ?? ui.view?.players.find((p) => p.id === id)?.name ?? ''),
+    // A team of one goes by its member's name. Players the app adds itself are b1, b2, ...
+    name: (id) => { const one = alone(id); return one ? h.name(one) : S.team[id] ?? S.bot[id] ?? ui.view?.players.find((p) => p.id === id)?.name ?? ''; },
     face: (id) => face(id),
     get view() { return ui.view; },
     get myTeam() { return ui.view?.current?.last?.teams && Object.keys(ui.view.current.last.teams).find((t) => ui.view.current.last.teams[t].includes(ui.view.me)); },
   };
   // Everyone keeps the costume they got when they joined.
-  const looks = (id) => Math.max(0, ui.view?.players.findIndex((p) => p.id === id) ?? 0) % COUNT;
-  const tint = (id) => TEAM_TINT[id] ?? tintOf(looks(id));
-  const face = (id) => (id in TEAM_TINT ? flag(id) : critter(looks(id)));
+  const alone = (id) => { const c = ui.view?.current, t = (c?.live ?? c?.last)?.teams?.[id]; return t?.length === 1 ? t[0] : null; };
+  const looks = (id) => id in S.bot ? COUNT - id.slice(1) : Math.max(0, ui.view?.players.findIndex((p) => p.id === id) ?? 0) % COUNT;
+  const tint = (id) => (alone(id) ? tintOf(looks(alone(id))) : TEAM_TINT[id] ?? tintOf(looks(id)));
+  const face = (id) => (alone(id) ? critter(looks(alone(id))) : id in TEAM_TINT ? flag(id) : critter(looks(id)));
   const isHost = () => ui.view?.hostId === ui.view?.me;
   const here = () => ui.view.players.filter((p) => !p.left);
   const err = (e) => S.errors[e?.code] ?? S.errors.other;
@@ -49,7 +51,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
 
   function ranking(rows, { note, teams } = {}) {
     const n = Math.max(1, ...rows.map((r) => r.points));
-    return `<ol class="rank">${rows.map((r) => `<li class="${r.id === ui.view.me ? 'me' : ''}"><b>${r.rank}</b>${face(r.id)}<div><strong>${esc(h.name(r.id))}</strong>${teams?.[r.id] ? `<small>${teams[r.id].map((id) => esc(h.name(id))).join(', ')}</small>` : ''}<i style="width:${(r.points / n) * 100}%;background:${tint(r.id)}"></i></div><em>${S.points(r.points)}</em></li>`).join('')}</ol>`;
+    return `<ol class="rank">${rows.map((r) => `<li class="${(alone(r.id) ?? r.id) === ui.view.me ? 'me' : ''}"><b>${r.rank}</b>${face(r.id)}<div><strong>${esc(h.name(r.id))}</strong>${teams?.[r.id]?.length > 1 ? `<small>${teams[r.id].map((id) => esc(h.name(id))).join(', ')}</small>` : ''}<i style="width:${(r.points / n) * 100}%;background:${tint(r.id)}"></i></div><em>${S.points(r.points)}</em></li>`).join('')}</ol>`;
   }
   function podium(rows) {
     const top = rows.filter((r) => r.rank <= 3).slice(0, 3);
@@ -69,7 +71,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
 
   function finder() {
     const f = ui.find;
-    if (ui.view && !ui.touched) f.people = Math.max(2, here().length);
+    if (ui.view && !ui.touched) f.people = Math.min(12, Math.max(2, here().length));
     const list = CATALOG.filter((g) => f.people >= g.min && f.people <= g.max && (!f.type || g.type === f.type) && (!f.time || g.time <= f.time));
     return `<section class="panel find"><h2>${S.findTitle}</h2><div class="fields">
       ${stepper(S.people, 'people', f.people, 2, 12)}
@@ -82,6 +84,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   }
 
   function teamsPanel() {
+    if (here().length < 4) return `<p class="hint">${S.oneEach}</p>`;
     const v = ui.view, ids = ['t0', 't1', 't2'].slice(0, v.teamCount), none = here().filter((p) => !ids.includes(v.teams[p.id]));
     const person = (p) => (isHost() || p.id === v.me ? h.btn('do', `${face(p.id)}${esc(p.name)}`, 'person', { type: 'moveTeam', id: p.id }) : `<span class="person">${face(p.id)}${esc(p.name)}</span>`);
     return `<h3>${S.teamsTitle}</h3>${isHost() ? `<div class="choice">${[2, 3].map((n) => h.btn('do', S.teamsN(n), '', { type: 'splitTeams', count: n }, `aria-pressed="${n === v.teamCount}"${here().length < n * 2 ? ' disabled' : ''}`)).join('')}${h.btn('do', S.shuffle, '', { type: 'splitTeams', count: v.teamCount })}</div>` : ''}
@@ -119,7 +122,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const over = c.goal === 'points' ? c.standings[0].points >= c.target : c.played >= c.target;
     const same = last.rows.every((r) => r.place === 1), place = mine && S.place(mine.place, mine.last);
     const champs = c.standings.filter((r) => r.rank === 1).map((r) => h.name(r.id)).join(', ');
-    return `${roomBar()}<section class="verdict ${!mine ? '' : same ? '' : mine.place === 1 ? 'win' : mine.penalty ? 'lose' : ''}"><p>${S.result(c.played)}</p><h1>${!mine ? S.satOut : same ? S.allSame : last.teams ? S.teamWas(h.name(mine.id), place) : S.youWere(place)}</h1>${mine?.penalty ? `<p class="fine">${esc(c.penalty || S.penaltyDefault)}</p>` : ''}</section>
+    return `${roomBar()}<section class="verdict ${!mine ? '' : same ? '' : mine.place === 1 ? 'win' : mine.penalty ? 'lose' : ''}"><p>${S.result(c.played)}</p><h1>${!mine ? S.satOut : same ? S.allSame : last.teams?.[mine.id].length > 1 ? S.teamWas(h.name(mine.id), place) : S.youWere(place)}</h1>${mine?.penalty ? `<p class="fine">${esc(c.penalty || S.penaltyDefault)}</p>` : ''}</section>
       <section class="panel">${scr.show(last.shown, h)}<ol class="round">${last.rows.map((r) => `<li class="${r.penalty ? 'hit' : ''}"><b>${S.place(r.place, r.last)}</b>${face(r.id)}<div><strong>${esc(h.name(r.id))}</strong><small>${esc(scr.note(r.id, last.shown, h))}</small></div><em>${S.plus(r.points)}</em></li>`).join('')}</ol>
       ${hit.length && c.who !== 'none' ? `<p class="fineall"><b>${esc(c.penalty || S.penaltyDefault)}</b>: ${esc(hit.map((r) => h.name(r.id)).join(', '))}</p>` : ''}
       ${msg()}${isHost() ? `<p class="pair">${h.btn('do', over ? S.finish : S.next, 'go', { type: over ? 'endGame' : 'nextRound' })}${h.btn('do', over ? S.again : S.finish, 'plain', { type: over ? 'nextRound' : 'endGame' })}</p>` : `<p class="hint">${S.waitNext}</p>`}</section>
@@ -156,14 +159,14 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     if (play?.stop) play.stop();
     play = null;
     // Keep what someone is typing, and where they were on the page.
-    const fields = new Map([...main.querySelectorAll('input')].map((i) => [i.id, [i.value, i === document.activeElement, i.selectionStart]]));
+    const fields = new Map([...main.querySelectorAll('input:not([type=file])')].map((i) => [i.id, [i.value, i === document.activeElement, i.selectionStart]]));
     const top = root.scrollTop, same = key === drawn;
     const open = [...main.querySelectorAll('details')].map((d) => d.open);
     values.clear();
     main.innerHTML = key === 'loading' ? `<p class="big loading">${ui.offline ? S.offline : S.loading}</p>` : key === 'home' ? homeView() : key === 'menu' ? menuView() : key === 'game' ? gameView()
       : key === 'lobby' ? lobbyView() : l ? liveView() : restView();
     if (same) {
-      for (const i of main.querySelectorAll('input')) { const f = fields.get(i.id); if (f) { i.value = f[0]; if (f[1]) { i.focus({ preventScroll: true }); i.setSelectionRange(f[2], f[2]); } } }
+      for (const i of main.querySelectorAll('input:not([type=file])')) { const f = fields.get(i.id); if (f) { i.value = f[0]; if (f[1]) { i.focus({ preventScroll: true }); i.setSelectionRange(f[2], f[2]); } } }
       main.querySelectorAll('details').forEach((d, k) => { if (k in open) d.open = open[k]; });
     }
     // A redraw inside the same round, or the same page, keeps its place.
