@@ -59,6 +59,10 @@ function fakePhoto(rgb) {
   c.fillStyle = `rgb(${rgb})`; c.beginPath(); c.arc(60, 60, 42, 0, 7); c.fill();
   return cv.toDataURL('image/jpeg', .7);
 }
+const WRITES = {
+  Minh: [['truth', 'Bạn từng thích thầm ai trong phòng này chưa?'], ['dare', 'Hít đất 10 cái']], Lan: [['truth', 'Lần cuối bạn khóc là khi nào?'], ['dare', 'Hát một bài thiếu nhi thật to']],
+  Huy: [['truth', 'Bạn nợ ai tiền mà chưa trả?'], ['dare', 'Nhảy 20 giây không có nhạc']], Mai: [['truth', 'Điều gì về bạn mà ba mẹ chưa biết?'], ['dare', 'Giả giọng thầy cô cũ của bạn']], Tú: [['truth', 'Ai trong phòng nấu ăn dở nhất?'], ['dare', 'Để người bên cạnh tạo kiểu tóc cho bạn']],
+};
 const VAGUE = ['ai cũng biết', 'mình mới gặp tuần trước', 'ở nhà mình cũng có', 'nhiều người thích', 'hồi nhỏ hay thấy', 'nghĩ tới là vui', 'cuối tuần hay gặp', 'mỗi người một kiểu', 'có thứ giống vậy', 'không rẻ lắm', 'mẹ mình hay nhắc', 'trên mạng đầy', 'nhìn là nhận ra', 'miền nào cũng có'];
 async function robot(p) {
   const v = p.app.view, c = v?.current, live = c?.live;
@@ -96,6 +100,16 @@ async function robot(p) {
   if (c.gameId === 'tap-so') { const ms = rand(16000, 32000); later(ms, () => send({ ms })); }
   if (c.gameId === 'gan-nhat') later(rand(5000, 15000), () => send(String(Math.max(1, Math.round(secret.answer * rand(.6, 1.5))))));
   if (c.gameId === 'doc-vi') { const i = d.pairs.findIndex((_, k) => d.picks[k] == null); p.busy = ''; if (i >= 0 && !p.wait) { p.wait = true; setTimeout(() => { p.wait = false; }, 1500); later(rand(700, 1300), () => send({ stage: d.stage, i, v: Math.round(Math.random()) })); } }
+  if (c.gameId === 'that-thach') {
+    const put = (more) => send({ step: d.step, ...more });
+    if (d.stage === 'write') {
+      if (d.mine) return;
+      const todo = (WRITES[p.name] ?? []).filter(([, t]) => !p.wrote?.includes(t))[0]; p.busy = '';
+      if (!p.wait) { p.wait = true; setTimeout(() => { p.wait = false; }, 2600); later(rand(900, 2200), () => { if (!todo) return put({ ready: true }); (p.wrote ??= []).push(todo[1]); return put({ kind: todo[0], add: todo[1] }); }); }
+    }
+    if (d.stage === 'pick' && d.who === me) later(rand(2000, 5000), () => put({ kind: Math.random() < .5 ? 'truth' : 'dare' }));
+    if (d.stage === 'do' && d.who !== me) later(rand(4000, 9000), () => put({ vote: Math.random() < .8 ? 'yes' : 'no' }));
+  }
   if (c.gameId === 'gian-diep' && d.alive.includes(me)) {
     const any = (list) => list[Math.floor(Math.random() * list.length)], put = (more) => () => send({ step: d.step, ...more });
     if (d.stage === 'word' || d.stage === 'talk') later(rand(2500, 8000), put({}));

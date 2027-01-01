@@ -18,6 +18,7 @@ export const CATALOG = [
   { id: 'phan-xa', type: 'solo', min: 2, max: 12, time: 9 },
   { id: 'dung-giay', type: 'solo', min: 2, max: 12, time: 15 },
   { id: 'so-doc-nhat', type: 'solo', min: 2, max: 12, time: 20 },
+  { id: 'that-thach', type: 'hosted', min: 2, max: 12, time: 480 },
   { id: 'gian-diep', type: 'hosted', min: 2, max: 12, time: 300 },
   { id: 'ma-soi', type: 'hosted', min: 2, max: 12, time: 900 },
 ];

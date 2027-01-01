@@ -4,6 +4,7 @@ import { CATALOG } from './catalog.js';
 import { SCREENS } from './screens.js';
 import { critter, flag, tintOf, TEAM_TINT, COUNT } from './critters.js';
 
+const SPIN_MS = 4500; // as in lib/room.js
 const TIMES = [15, 30, 60, 90, 0];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 let mounts = 0;
@@ -14,7 +15,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   const ui = {
     screen: 'home', view: null, version: null, msg: '', offline: false, sure: null,
     find: { people: 4, type: '', goal: 'rounds', target: { rounds: 5, points: 10 }, time: 0 }, touched: false,
-    game: null, option: {}, who: 'last', prefill: startCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4),
+    game: null, wheel: null, wheelSeen: 0, option: {}, who: 'last', prefill: startCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4),
   };
   let timer = null, play = null, drawn = '', spot = '', stopped = false, asking = false, sureTimer = null, wake = null;
 
@@ -72,7 +73,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   function finder() {
     const f = ui.find;
     if (ui.view && !ui.touched) f.people = Math.min(12, Math.max(2, here().length));
-    const list = CATALOG.filter((g) => f.people >= g.min && f.people <= g.max && (!f.type || g.type === f.type) && (!f.time || g.time <= f.time));
+    const list = fits();
     return `<section class="panel find"><h2>${S.findTitle}</h2><div class="fields">
       ${stepper(S.people, 'people', f.people, 2, 12)}
       ${stepper(S.target[f.goal], 'target', f.target[f.goal], 1, f.goal === 'points' ? 50 : 20, f.goal === 'points' ? S.ptsN(f.target.points) : S.roundsN(f.target.rounds))}
@@ -80,8 +81,31 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       ${choice(S.goal, 'goal', f.goal, Object.entries(S.goals))}
       ${choice(S.time, 'time', f.time, TIMES.map((t) => [t, t ? S.secs(t) : S.anyTime]))}</div>
       <h3 aria-live="polite">${list.length ? S.found(list.length) : S.none}</h3>
+      ${list.length > 1 && (!ui.view || isHost()) ? h.btn('spin', `${wheelIcon}<span>${S.spin}</span>`, 'go wide spin') : ''}
       <ul class="games">${list.map((g) => `<li>${h.btn('open', `<strong>${G[g.id].name}</strong><span>${G[g.id].line}</span><small><b class="type is-${g.type}">${S.types[g.type]}</b> ${S.secs(g.time)}, ${S.range(g.min, g.max)}</small>`, 'game', { id: g.id })}</li>`).join('')}</ul></section>`;
   }
+
+  const fits = () => { const f = ui.find; return CATALOG.filter((g) => f.people >= g.min && f.people <= g.max && (!f.type || g.type === f.type) && (!f.time || g.time <= f.time)); };
+  const wheelIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fff"/>${[0, 120, 240].map((a) => `<path d="M12 12V2A10 10 0 0 1 20.7 7z" fill="var(--ink)" transform="rotate(${a} 12 12)"/>`).join('')}</svg>`;
+  function wheelView() {
+    const { ids, pick } = ui.wheel, n = ids.length, part = 360 / n, at = (deg, r) => `${(100 + r * Math.sin((deg * Math.PI) / 180)).toFixed(2)} ${(100 - r * Math.cos((deg * Math.PI) / 180)).toFixed(2)}`;
+    const slices = ids.map((id, i) => `<g transform="rotate(${i * part} 100 100)">${n === 1 ? '<circle cx="100" cy="100" r="96" class="w0"/>' : `<path d="M100 100L${at(-part / 2, 96)}A96 96 0 0 1 ${at(part / 2, 96)}z" class="w${n % 4 === 1 && i === n - 1 ? 2 : i % 4}"/>`}<text x="100" y="0" transform="rotate(90 100 100) translate(-88 103.500)">${G[id].name}</text></g>`).join('');
+    const game = G[ids[pick]], can = !ui.view || isHost();
+    return `${ui.view ? roomBar() : `<header class="bar"><b>${S.app}</b></header>`}<section class="stage wheel"><h2 data-head>${S.spinning}</h2><div class="dial"><svg viewBox="0 0 200 200" role="img" aria-label="${S.wheel}"><g data-disc>${slices}</g><circle cx="100" cy="100" r="11" fill="#fff" stroke="var(--ink)" stroke-width="4"/></svg><i aria-hidden="true"></i></div>
+      <div data-result hidden role="status"><h1>${game.name}</h1><p>${game.line}</p>${can ? `${h.btn('open', S.playThis, 'go wide', { id: ids[pick] })}<p class="pair">${h.btn('spin', S.spinAgain, 'plain')}${h.btn('closeWheel', S.pickMyself, 'plain')}</p>` : `<p>${S.waitHost}</p>${h.btn('closeWheel', S.close, 'plain')}`}</div></section>`;
+  }
+  function turnWheel() {
+    const { ids, pick, start } = ui.wheel, disc = main.querySelector('[data-disc]'), gone = performance.now() - start;
+    const end = 360 * 6 - (pick * 360) / ids.length, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    disc.style.transform = `rotate(${end}deg)`;
+    const finish = () => { main.querySelector('[data-head]').textContent = S.landed; main.querySelector('[data-result]').hidden = false; };
+    if (gone >= SPIN_MS || still) { finish(); return {}; }
+    const a = disc.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${end}deg)` }], { duration: SPIN_MS, easing: 'cubic-bezier(.12,.7,.1,1)' });
+    a.currentTime = gone;
+    const t = setTimeout(finish, SPIN_MS - gone);
+    return { stop: () => clearTimeout(t) };
+  }
+  function spinHere(ids, pick, n, ago = 0) { ui.wheel = { ids, pick, n, start: performance.now() - ago }; ui.wheelSeen = n; ui.game = null; }
 
   function teamsPanel() {
     if (here().length < 4) return `<p class="hint">${S.oneEach}</p>`;
@@ -148,11 +172,11 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   // --- drawing ---
   function pageKey() {
     const c = ui.view?.current, l = c?.live;
-    if (!ui.view) return seatOf() ? 'loading' : ui.game ? 'game' : 'home';
+    if (!ui.view) return seatOf() ? 'loading' : ui.game ? 'game' : ui.wheel ? 'wheel.' + ui.wheel.n : 'home';
     if (ui.menu) return 'menu';
     if (l?.phase === 'play' && l.playing) return `play.${c.gameId}.${l.n}.${SCREENS[c.gameId].key?.(l, ui.view.me) ?? ''}`;
     if (l) return `${l.phase}.${l.n}`;
-    return c ? 'rest.' + c.played : ui.game ? 'game' : 'lobby';
+    return c ? 'rest.' + c.played : ui.game ? 'game' : ui.wheel ? 'wheel.' + ui.wheel.n : 'lobby';
   }
   function draw(force) {
     const key = pageKey(), l = ui.view?.current?.live;
@@ -164,7 +188,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const top = root.scrollTop, same = key === drawn;
     const open = [...main.querySelectorAll('details')].map((d) => d.open);
     values.clear();
-    main.innerHTML = key === 'loading' ? `<p class="big loading">${ui.offline ? S.offline : S.loading}</p>` : key === 'home' ? homeView() : key === 'menu' ? menuView() : key === 'game' ? gameView()
+    main.innerHTML = key === 'loading' ? `<p class="big loading">${ui.offline ? S.offline : S.loading}</p>` : key === 'home' ? homeView() : key === 'menu' ? menuView() : key.startsWith('wheel.') ? wheelView() : key === 'game' ? gameView()
       : key === 'lobby' ? lobbyView() : l ? liveView() : restView();
     if (same) {
       for (const i of main.querySelectorAll('input:not([type=file])')) { const f = fields.get(i.id); if (f) { i.value = f[0]; if (f[1]) { i.focus({ preventScroll: true }); i.setSelectionRange(f[2], f[2]); } } }
@@ -179,7 +203,8 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       const el = main.querySelector('.stage'), n = l.n;
       play = SCREENS[ui.view.current.gameId].start?.({ el, live: l, h, redraw: () => draw(true), send: (value, quiet) => send(n, value, quiet) }) ?? {};
       patch(l);
-    } else if (key.startsWith('rest.')) SCREENS[ui.view.current.gameId].shown?.(main);
+    } else if (key.startsWith('wheel.')) play = turnWheel();
+    else if (key.startsWith('rest.')) SCREENS[ui.view.current.gameId].shown?.(main);
     ui.msg = '';
   }
   function patch(l) {
@@ -210,11 +235,14 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const l = out.view.current?.live, now = performance.now(), was = ui.view?.current?.live;
     if (l) { l.startsAt = now + l.startsIn; l.endsAt = now + l.endsIn; l.turnEndsAt = now + (l.data?.turnEndsIn ?? 0); l.length = was && was.n === l.n && was.length >= l.endsIn && was.stage === l.data?.stage ? was.length : l.endsIn; l.stage = l.data?.stage; }
     if (!ui.view?.current && out.view.current) { ui.game = null; ui.menu = false; }
+    const w = out.view.wheel;
+    if (!w) ui.wheel = null;
+    else if (w.n !== ui.wheelSeen) { if (w.ago < 60000) spinHere(w.ids, w.pick, w.n, w.ago); else ui.wheelSeen = w.n; } // an old spin is not replayed
     ui.view = out.view; ui.version = out.version; ui.offline = false;
     keepAwake();
     draw(); onView?.(ui.view);
   }
-  const forget = () => { storage.set('seat', null); ui.view = ui.version = null; ui.menu = false; ui.game = null; drawn = ''; };
+  const forget = () => { storage.set('seat', null); ui.view = ui.version = null; ui.menu = false; ui.game = ui.wheel = null; ui.wheelSeen = 0; drawn = ''; };
   async function look() {
     const seat = seatOf();
     if (!seat || asking || stopped) return;
@@ -275,7 +303,14 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       draw(true);
     },
     choose({ key, v }) { if (key === 'who') ui.who = v; else if (key === 'option') ui.option[ui.game] = v; else ui.find[key] = v; draw(true); },
-    open({ id }) { ui.game = id; draw(true); },
+    open({ id }) { ui.game = id; ui.wheel = null; draw(true); },
+    spin() {
+      const ids = fits().map((g) => g.id);
+      if (ui.view) return act({ type: 'spin', ids });
+      const some = ids.sort(() => Math.random() - .5).slice(0, 12); // no room yet: only this phone sees it
+      spinHere(some, Math.floor(Math.random() * some.length), ui.wheelSeen + 1); draw(true);
+    },
+    closeWheel() { ui.wheel = null; draw(true); },
     back() { ui.game = null; draw(true); },
     menu() { ui.menu = !ui.menu; draw(true); },
     create: () => enter({ op: 'create' }),
@@ -297,7 +332,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const { sure: ask, ...data } = values.get(b.dataset.v) ?? {};
     if (ask && ui.sure !== ask) { ui.sure = ask; clearTimeout(sureTimer); sureTimer = setTimeout(() => { ui.sure = null; if (ui.menu) draw(true); }, 3000); return draw(true); }
     ui.sure = null;
-    const slow = ['create', 'start', 'do', 'send', 'kick', 'leave', 'endGame', 'claimHost'].includes(b.dataset.act);
+    const slow = ['create', 'spin', 'start', 'do', 'send', 'kick', 'leave', 'endGame', 'claimHost'].includes(b.dataset.act);
     if (slow) b.disabled = true;
     await on[b.dataset.act](data);
     if (slow && b.isConnected) b.disabled = false;
@@ -307,6 +342,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const form = e.target, kind = form.dataset.form, data = Object.fromEntries(new FormData(form));
     if (kind === 'join') return enter({ op: 'join', code: data.code });
     if (kind === 'clue') return send(ui.view.current.live.n, { stage: 'clue', step: ui.view.current.live.data.step, clue: data.clue });
+    if (kind === 'prompt') { if (await send(ui.view.current.live.n, { step: ui.view.current.live.data.step, kind: form.dataset.kind, add: data.add })) main.querySelector(`form[data-kind=${form.dataset.kind}] input`)?.focus(); return; }
     if (kind === 'facts') return send(ui.view.current.live.n, { yes: [data.yes0, data.yes1, data.yes2], no: [data.no0, data.no1] });
     if (kind === 'answer' && data.answer.trim()) { const ok = await send(ui.view.current.live.n, data.answer); if (!ok) form.querySelector('input')?.select(); }
   });

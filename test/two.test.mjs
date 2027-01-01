@@ -8,6 +8,7 @@ import { GAMES } from '../lib/games/index.js';
 import { COLORS } from '../data/colors.js';
 import { NUMBERS } from '../data/numbers.js';
 import { PAIRS } from '../data/pairs.js';
+import { PROMPTS } from '../data/prompts.js';
 import { SPY_WORDS } from '../data/spy-words.js';
 
 async function table(n = 2) {
@@ -25,7 +26,7 @@ const places = (v) => v.current.last.rows.map((r) => [r.id, r.place]);
 test('every game starts and ends with two people', async () => {
   for (const [id, game] of Object.entries(GAMES)) {
     assert.equal(game.min, 2, id);
-    if (['ma-soi', 'doan-chu', 'gian-diep'].includes(id)) continue; // below
+    if (['ma-soi', 'doan-chu', 'gian-diep', 'that-thach'].includes(id)) continue; // below
     const t = await table();
     await t.start(id);
     assert.ok((await t.see(0)).current.live.data, id);
@@ -121,6 +122,68 @@ test('Ma Sói with two people: the app plays three villagers and every game ends
     assert.ok(['village', 'wolves'].includes(v.current.last.shown.winner));
     assert.deepEqual(v.current.last.rows.map((r) => r.id).sort(), [...t.ids].sort());
   }
+});
+
+test('Truth or Dare: own prompts are private, drawn by others only, and last over rounds', async () => {
+  assert.ok(Object.values(PROMPTS).every((l) => l.length >= 15 && new Set(l).size === l.length && l.every((t) => t.length <= 120)));
+  for (const n of [2, 4]) {
+    const t = await table(n); await t.start('that-thach');
+    let r = 1, d; const put = async (i, more) => t.send(i, { step: (await t.data()).step, ...more }, r);
+    const author = new Map();
+    for (const i of t.ids.keys()) for (const kind of ['truth', 'dare']) { const text = `${kind} của ${i} số một`; author.set(text, t.ids[i]); await put(i, { kind, add: text }); }
+    await assert.rejects(put(0, { kind: 'truth', add: 'truth của 0 số một' }), { code: 'prompt_twice' });
+    await assert.rejects(put(0, { kind: 'truth', add: '  ' }), { code: 'prompt' });
+    await assert.rejects(put(0, { kind: 'x', add: 'a' }), { code: 'bad_action' });
+    await put(0, { kind: 'dare', stock: true }); d = await t.data(); const hint = d.pool.at(-1); assert.ok(hint.stock && PROMPTS.dare.includes(hint.text)); await put(0, { drop: hint.n });
+    const v = (await t.see(1)).current.live.data;
+    assert.equal(v.own.length, 2); assert.equal(v.total, 2 * n); assert.ok(!JSON.stringify(v).includes('của 0'));
+    await put(0, { drop: v.own[0].n }); assert.equal((await t.data()).pool.length, 2 * n); // somebody else's: nothing happens
+    for (const i of t.ids.keys()) await put(i, { ready: true });
+    const drawn = [];
+    for (let k = 0; k < n; k++) {
+      d = await t.data(); assert.equal(d.stage, 'pick'); const me = t.ids.indexOf(d.who), rest = [...t.ids.keys()].filter((i) => i !== me);
+      await assert.rejects(put(rest[0], { kind: 'truth' }), { code: 'too_late' });
+      await put(me, { kind: k ? 'dare' : 'truth' });
+      const s = (await t.see(rest[0])).current.live.data;
+      assert.equal(s.stage, 'do'); assert.ok(s.card.own && author.get(s.card.text) && author.get(s.card.text) !== d.who); assert.ok(!('by' in s.card)); drawn.push(s.card.text);
+      await assert.rejects(put(me, { vote: 'yes' }), { code: 'bad_action' });
+      if (k === 1) await put(me, { vote: 'skip' }); else for (const i of rest) await put(i, { vote: 'yes' });
+      assert.equal((await t.see(0)).current.live.data.got, k === 0 ? 1 : k === 1 ? 0 : 2);
+      t.time.now += 5000; await t.see(0);
+    }
+    assert.equal(new Set(drawn).size, n);
+    const last = (await t.see(0)).current.last;
+    assert.equal(last.shown.log.length, n); assert.equal(last.shown.left, n); assert.equal(last.rows.at(-1).id, last.shown.log[1].id);
+    assert.ok(!JSON.stringify(last).includes('"by"'));
+    await t.go(0, { type: 'nextRound', step: 1 }); r = 2; t.time.now += 4000;
+    assert.equal((await t.see(0)).current.live.data.total, n); // what was not drawn is still there
+  }
+});
+
+test('Truth or Dare: nobody writes, nobody taps, someone leaves: it still ends', async () => {
+  const t = await table(3); await t.start('that-thach');
+  t.time.now += 180000; let d = await t.data(); await t.see(0); d = await t.data(); assert.equal(d.stage, 'pick');
+  const gone = t.ids.indexOf(d.who); await t.go(gone, { type: 'leave' }); const stay = [0, 1, 2].filter((i) => i !== gone);
+  for (let i = 0; i < 30 && (await t.see(stay[0])).current.live; i++) t.time.now += 30000;
+  const { shown } = (await t.see(stay[0])).current.last;
+  assert.equal(shown.log.length, 2); assert.ok(shown.log.every((l) => !l.own && PROMPTS[l.kind].includes(l.text)));
+});
+
+test('the wheel: host only, same for everyone, fits the room, never the game just played', async () => {
+  const t = await table(3), ids = Object.keys(GAMES);
+  await assert.rejects(t.go(1, { type: 'spin', ids }), { code: 'host_only' });
+  await assert.rejects(t.go(0, { type: 'spin', ids: ['nope', 'constructor', 5] }), { code: 'no_game' });
+  await t.go(0, { type: 'spin', ids });
+  const a = (await t.see(0)).wheel; assert.deepEqual(a, (await t.see(2)).wheel);
+  assert.equal(a.ids.length, 12); assert.ok(a.pick >= 0 && a.pick < 12);
+  await assert.rejects(t.go(0, { type: 'spin', ids }), { code: 'too_late' }); // still turning
+  await t.start('so-doc-nhat'); assert.equal((await t.see(1)).wheel, null);
+  for (const i of [0, 1, 2]) await t.send(i, i + 1);
+  await t.go(0, { type: 'endGame', step: 1 });
+  const hits = new Set();
+  for (let k = 0; k < 60; k++) { t.time.now += 5000; await t.go(0, { type: 'spin', ids: ['so-doc-nhat', 'tap-so', 'co-bay', 'phan-xa'] }); const w = (await t.see(1)).wheel; assert.equal(w.ids.length, 3); hits.add(w.ids[w.pick]); }
+  assert.deepEqual([...hits].sort(), ['co-bay', 'phan-xa', 'tap-so']);
+  t.time.now += 5000; await t.go(0, { type: 'spin', ids: ['so-doc-nhat'] }); assert.equal((await t.see(0)).wheel.ids[0], 'so-doc-nhat');
 });
 
 test('Gián Điệp: word pairs are well formed', () => {

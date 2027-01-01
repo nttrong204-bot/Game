@@ -282,6 +282,46 @@ const gianDiep = {
   note: (id, s, h) => (s.duel ? G['gian-diep'].guessed(s.votes[id]) ?? h.S.noAnswer : G['gian-diep'][s.spies.includes(id) ? 'spy' : 'civil']),
 };
 
+// --- Truth or Dare ---
+const thatThach = {
+  poll: 1000,
+  key: ({ data: d }) => [d.step, d.mine, d.own?.map((p) => p.n).join('-')].join(),
+  html({ data: d }, h) {
+    const T = G['that-thach'], me = h.view.me, n = (id) => h.esc(h.name(id)), clock = '<p class="clock" data-clock></p>';
+    const tap = (label, cls, value, more) => h.btn('send', label, cls, { value: { step: d.step, ...value } }, more);
+    const card = d.card && `<div class="card is-${d.card.kind}"><b>${T[d.card.kind]}</b><p>${h.esc(d.card.text)}</p><small>${d.card.own ? T.own : T.stock}</small></div>`;
+    if (d.stage === 'write') {
+      const box = (kind) => {
+        const own = d.own.filter((p) => p.kind === kind);
+        return `<section class="box is-${kind}"><h3>${T[kind]} <span>${own.length}</span></h3><ul>${own.map((p) => `<li><span>${h.esc(p.text)}</span>${d.mine ? '' : tap('✕', 'drop', { drop: p.n }, `aria-label="${h.esc(T.drop(p.text))}"`)}</li>`).join('')}</ul>
+          ${d.mine || own.length >= d.most ? '' : `<form data-form="prompt" data-kind="${kind}" class="answer"><input id="${h.id(kind + (own.at(-1)?.n ?? 0))}" name="add" maxlength="120" aria-label="${T[kind]}" placeholder="${T.hint[kind]}" autocomplete="off" enterkeyhint="send"><button class="go">${T.add}</button></form>${tap(T.suggest, 'link', { kind, stock: true })}`}</section>`;
+      };
+      return `<h2>${T.write}</h2>${clock}<p>${T.hidden}</p><p class="msg" data-msg role="status"></p>${box('truth')}${box('dare')}<p data-tapped></p>${d.mine ? `<p class="big">${h.S.waitOthers}</p>${tap(T.edit, 'plain wide', { ready: false })}` : tap(T.ready, 'go wide', { ready: true })}`;
+    }
+    const next = d.next ? `<p class="hint">${T.next(n(d.next))}</p>` : '';
+    if (d.stage === 'pick') {
+      if (d.who !== me) return `${h.face(d.who)}<h2>${T.pickTheirs(n(d.who))}</h2>${clock}${next}`;
+      return `<h2>${T.pickMine}</h2>${clock}<div class="two">${['truth', 'dare'].map((k) => tap(`<b>${T[k]}</b><small>${T.left(d.left[k])}</small>`, `is-${k}`, { kind: k })).join('')}</div>`;
+    }
+    const title = `${h.face(d.who)}<h2>${d.who === me ? T.yours : T.turn(n(d.who))}</h2>`;
+    if (d.stage === 'done') return `${title}${card}<p class="big" role="status">${d.got ? T.got(d.got) : T.zero}</p>${next}`;
+    return `${title}${card}${clock}${d.who === me ? `<p>${T.wait}</p>${tap(T.skip, 'plain wide', { vote: 'skip' })}` : `<p>${T.judge}</p><div class="pair">${tap(T.yes, 'yes', { vote: 'yes' }, `aria-pressed="${d.mine === 'yes'}"`)}${tap(T.no, 'no', { vote: 'no' }, `aria-pressed="${d.mine === 'no'}"`)}</div>`}<p data-tapped></p>`;
+  },
+  start({ el, live }) {
+    const T = G['that-thach'], end = performance.now() + live.data.turnEndsIn;
+    const show = () => { const c = el.querySelector('[data-clock]'); if (c) c.textContent = Math.max(0, Math.ceil((end - performance.now()) / 1000)); };
+    show();
+    const t = setInterval(show, 250);
+    return {
+      update({ data: d, total }) { const p = el.querySelector('[data-tapped]'); if (p) p.textContent = d.stage === 'write' ? `${T.total(d.total)}. ${T.readyN(d.tapped, total)}` : T.voted(d.tapped, total - 1); },
+      stop: () => clearInterval(t),
+    };
+  },
+  show: (s, h) => `<details><summary>${G['that-thach'].log}</summary><ul class="clues">${s.log.map((l) => `<li><b>${h.esc(h.name(l.id))}</b> <span>${G['that-thach'][l.kind]}: ${h.esc(l.text)}</span></li>`).join('')}</ul></details>`,
+  note: (id, s) => G['that-thach'].points(s.log.find((l) => l.id === id)?.got ?? 0),
+};
+
 export const MORE = {
+  'that-thach': thatThach,
   'gian-diep': gianDiep,
   guessing, 'bat-song': batSong, 'color-hunt': colorHunt, 'khac-mau': khacMau, 'nho-day': nhoDay, 'tap-so': tapSo, 'gan-nhat': ganNhat, 'doc-vi': docVi };
