@@ -7,6 +7,7 @@ import { PUZZLES } from '../data/puzzles.js';
 import { plain } from '../lib/text.js';
 import { CATALOG } from '../public/catalog.js';
 import { SCREENS } from '../public/screens.js';
+import { gameIcon } from '../public/icons.js';
 import { G } from '../public/strings.vi.js';
 import { GAMES, roundTime } from '../lib/games/index.js';
 
@@ -328,8 +329,126 @@ test('the finder list matches the games', () => {
     const g = GAMES[id];
     assert.deepEqual(options, g.options, id);
     if (options) assert.deepEqual(Object.keys(G[id].options), options, id);
-    assert.deepEqual(rest, { type: g.type, min: g.min, max: g.max }, id);
+    assert.deepEqual(rest, { type: g.type, min: g.min, max: g.max, ...(g.calm && { calm: true }) }, id);
     assert.equal(time, roundTime(g), id);
     assert.ok(G[id]?.rules.length && SCREENS[id]?.html, id);
+    assert.ok(gameIcon(id).includes('<path') || gameIcon(id).includes('<g'), `${id} has no picture in icons.js`);
   }
+});
+
+test('guess the word alone in a team: everyone can score, also the last guesser', async () => {
+  for (const names of [['An', 'Bình'], ['An', 'Bình', 'Chi']]) {
+    const t = await table(names);
+    await t.start('doan-chu'); t.play();
+    const d = await t.data();
+    let k = 0;
+    for (const team of d.queue) {
+      const g = t.ids.indexOf(d.guessers[team]);
+      await t.send(g, { go: true });
+      for (const i of names.keys()) if (i !== g) await t.send(i, { k: k++, hit: true });
+      t.time.now += 30000; await t.see(0);
+    }
+    const v = await t.see(0);
+    assert.ok(Object.values(v.current.last.shown.answers).every((x) => x.hits === names.length - 1), `${names.length} people`);
+    assert.ok(v.current.last.rows.every((r) => r.place === 1));
+  }
+});
+
+test('guess the word: a turn nobody starts begins by itself, and is skipped when that phone is off', async () => {
+  const t = await table(['An', 'Bình']);
+  await t.start('doan-chu'); t.play();
+  const d = await t.data(), [a, b] = d.queue.map((x) => t.ids.indexOf(d.guessers[x]));
+  const wait = async (ms, who) => { for (let left = ms; left > 0; left -= 5000) { t.time.now += 5000; for (const i of who) await t.see(i); } };
+  await wait(45000, [0, 1]);
+  let v = await t.see(a);
+  assert.equal(v.current.live.data.on, true); assert.equal(v.current.live.data.guesser, t.ids[a]);
+  await wait(30000, [a]); // b's phone goes off, and its turn comes
+  await wait(45000, [a]);
+  v = await t.see(a);
+  assert.deepEqual(v.current.last.shown.answers, { [d.queue[0]]: { hits: 0 }, [d.queue[1]]: { hits: 0 } });
+});
+
+test('a phone that is off is not waited for, gets no place, and can be replaced by another phone', async () => {
+  const t = await table(['An', 'Bình', 'Chi']);
+  const wait = async (ms, who) => { for (let left = ms; left > 0; left -= 5000) { t.time.now += 5000; for (const i of who) await t.see(i); } };
+  await wait(30000, [0, 1]);
+  let v = await t.see(0);
+  assert.deepEqual(v.players.map((p) => p.away), [false, false, true]);
+  await assert.rejects(t.s.join({ code: t.code, name: 'chi' }), { code: 'name_taken' });
+  await t.start('so-doc-nhat'); t.play();
+  assert.equal((await t.see(0)).current.live.total, 2);
+  await t.send(0, 1); await t.send(1, 2);
+  v = await t.see(0);
+  assert.deepEqual(v.current.last.rows.map((r) => r.id).sort(), [t.ids[0], t.ids[1]]);
+  // The phone comes on again: it plays on as if nothing happened.
+  assert.equal((await t.see(2)).players[2].away, false);
+  await t.go(0, { type: 'nextRound', step: 1 }); t.play();
+  await t.send(0, 1, 2); await t.send(1, 2, 2);
+  v = await t.see(0);
+  assert.ok(v.current.live); assert.equal(v.current.live.total, 3);
+  await wait(65000, [0, 1]);
+  const other = await t.s.join({ code: t.code, name: 'chi' });
+  assert.equal(other.view.me, t.ids[2]);
+  await assert.rejects(t.see(2), { code: 'no_seat' });
+});
+
+test('noting that a phone is present does not make other phones redraw, and a room asleep wakes up whole', async () => {
+  const t = await table(['An', 'Bình']);
+  const look = (i, since) => t.s.view({ code: t.code, token: t.seats[i].token, since });
+  const { version } = await look(0);
+  t.time.now += 12000; await look(1);
+  assert.equal((await look(0, version)).same, true);
+  await t.start('so-doc-nhat'); t.play();
+  await t.send(0, 1);
+  t.time.now += 26000; // both phones were off; the first to wake does not end the round alone
+  const v = await t.see(0);
+  assert.ok(v.players.every((p) => !p.away));
+});
+
+test('Ma Sói: a phone that is off is skipped, not killed', async () => {
+  const t = await table(['An', 'Bình', 'Chi', 'Dũng', 'Em']);
+  const wait = async (ms, who) => { for (let left = ms; left > 0; left -= 5000) { t.time.now += 5000; for (const i of who) await t.see(i); } };
+  await t.start('ma-soi');
+  await wait(30000, [0, 1, 2, 3]);
+  const d = await t.data();
+  if (d.stage === 'role') for (const i of [0, 1, 2, 3]) await t.send(i, { stage: 'role1' }).catch(() => {});
+  await t.see(0);
+  assert.notEqual((await t.data()).stage, 'role');
+  assert.ok((await t.data()).alive.includes(t.ids[4]));
+});
+
+test('truths and lies: whoever writes nothing gives the points away', async () => {
+  const t = await table(['An', 'Bình']);
+  await t.start('that-bia'); t.play();
+  await t.send(0, { yes: ['a', 'b', 'c'], no: ['d', 'e'] }); await t.send(1, { skip: true });
+  let v = await t.see(0);
+  assert.equal(v.current.live.data.free, 5);
+  const { sheets } = await t.data(), mine = v.current.live.unit, other = mine === 't0' ? 't1' : 't0';
+  for (let i = 0; i < 4; i++) await t.send(1, { i, truth: sheets[other][i].truth });
+  await t.send(0, { done: true }); await t.send(1, { done: true });
+  v = await t.see(0);
+  assert.deepEqual(v.current.last.shown.scores, { [mine]: 5, [other]: 4 });
+  await t.go(0, { type: 'nextRound', step: 1 }); t.play();
+  assert.ok(!(await t.see(1)).current.live.data.wrote.includes(t.ids[1]), 'asked again');
+});
+
+test('team points stay with each member when the room becomes too small for teams', async () => {
+  const t = await table();
+  await t.start('doan-chu', { target: 3 }); t.play();
+  const d = await t.data(), { teams } = (await t.see(0)).current.live, win = d.queue[0], at = (id) => t.ids.indexOf(id);
+  await t.send(at(d.guessers[win]), { go: true });
+  await t.send(at(teams[win].find((id) => id !== d.guessers[win])), { k: 0, hit: true });
+  t.time.now += 30000; await t.see(0);
+  await t.send(at(d.guessers[d.queue[1]]), { go: true });
+  t.time.now += 30000;
+  let v = await t.see(0);
+  assert.deepEqual(v.current.standings.map((r) => [r.id, r.points]), [[win, 1], [d.queue[1], 0]]);
+  const gone = at(teams[d.queue[1]].find((id) => id !== t.ids[0]));
+  await t.go(gone, { type: 'leave' });
+  await t.go(0, { type: 'nextRound', step: 1 }); t.play();
+  for (let i = 0; i < 9 && (await t.see(0)).current.live; i++) t.time.now += 30000;
+  v = await t.see(0);
+  const points = Object.fromEntries(v.current.standings.map((r) => [r.id, r.points]));
+  for (const id of teams[win]) assert.equal(points[id], 1);
+  assert.equal(points[t.ids[gone]], 0);
 });

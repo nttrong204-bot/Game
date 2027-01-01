@@ -1,17 +1,19 @@
 // What the finder needs to know about each game, in the order it is shown.
 // time = seconds for one round. test/room.test.mjs checks this against lib/games.
+// calm: nobody wins, so there is nothing to set about points or penalties.
 // options: what the host can choose before starting, the first one is the default.
 export const CATALOG = [
-  { id: 'guessing', type: 'solo', min: 2, max: 12, time: 110, options: ['mix', 'artist', 'song', 'dish', 'film', 'game', 'animal', 'food', 'thing', 'vehicle', 'vietnam', 'world'] },
+  { id: 'guessing', type: 'solo', min: 2, max: 12, time: 75, options: ['mix', 'artist', 'song', 'dish', 'film', 'game', 'animal', 'food', 'thing', 'vehicle', 'vietnam', 'world'] },
+  { id: 'tam-su', type: 'hosted', min: 2, max: 12, time: 600, calm: true, options: ['mix', 'light', 'close', 'deep'] },
   { id: 'bat-song', type: 'solo', min: 2, max: 12, time: 100 },
   { id: 'color-hunt', type: 'solo', min: 2, max: 12, time: 60 },
-  { id: 'nhin-hinh', type: 'solo', min: 2, max: 12, time: 40 },
+  { id: 'nhin-hinh', type: 'solo', min: 2, max: 12, time: 25 },
   { id: 'doan-chu', type: 'team', min: 2, max: 12, time: 70 },
   { id: 'that-bia', type: 'team', min: 2, max: 12, time: 90 },
   { id: 've-doan', type: 'team', min: 2, max: 12, time: 60 },
   { id: 'co-bay', type: 'solo', min: 2, max: 12, time: 30 },
   { id: 'doc-vi', type: 'solo', min: 2, max: 12, time: 90 },
-  { id: 'gan-nhat', type: 'solo', min: 2, max: 12, time: 35 },
+  { id: 'gan-nhat', type: 'solo', min: 2, max: 12, time: 20 },
   { id: 'khac-mau', type: 'solo', min: 2, max: 12, time: 25 },
   { id: 'nho-day', type: 'solo', min: 2, max: 12, time: 60 },
   { id: 'tap-so', type: 'solo', min: 2, max: 12, time: 45 },

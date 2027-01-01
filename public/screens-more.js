@@ -67,7 +67,7 @@ function reporter(live, send) {
 const khacMau = {
   quiet: true,
   html: () => '<p class="big" data-score></p><div class="tiles" data-tiles></div>',
-  start({ el, live, send }) {
+  start({ el, live, send, h }) {
     const box = el.querySelector('[data-tiles]'), T = G['khac-mau'], out = reporter(live, send), t0 = performance.now();
     let at = live.mine?.score ?? 0, locked = 0;
     const draw = () => {
@@ -81,8 +81,8 @@ const khacMau = {
     box.onpointerdown = (e) => {
       const b = e.target.closest('button'), now = performance.now();
       if (!b || now < locked || now > t0 + live.endsIn) return;
-      if (+b.dataset.i === live.data.boards[at].odd) { at += 1; out.put({ score: at, ms: now - t0 }); draw(); }
-      else { locked = now + 1000; box.classList.add('locked'); setTimeout(() => box.classList.remove('locked'), 1000); }
+      if (+b.dataset.i === live.data.boards[at].odd) { at += 1; h.sound('step'); out.put({ score: at, ms: now - t0 }); draw(); }
+      else { h.sound('wrong'); locked = now + 1000; box.classList.add('locked'); setTimeout(() => box.classList.remove('locked'), 1000); }
     };
     draw();
     return out;
@@ -112,7 +112,7 @@ const nhoDay = {
     };
     el.querySelector('.lights').onpointerdown = (e) => {
       const b = e.target.closest('button'); if (!b || step < 0) return;
-      const i = +b.dataset.i; flash(i, 160);
+      const i = +b.dataset.i; flash(i, 160); h.sound(i !== seq[step] ? 'wrong' : step + 1 === len ? 'right' : 'tap');
       if (i !== seq[step]) {
         lives -= 1; step = -1;
         if (!lives) { out.put({ score: best, ms, over: true }, true); return text(T.score(best), h.S.waitOthers); }
@@ -136,12 +136,12 @@ const nhoDay = {
 const tapSo = {
   key: (live) => !!live.mine,
   html: (live, h) => (live.mine ? `<p class="big">${h.S.sec(live.mine.ms)}</p>` : `<p class="big" data-next>${G['tap-so'].next(1)}</p><div class="cells">${live.data.cells.map((n) => `<button type="button" data-n="${n}">${n}</button>`).join('')}</div>`),
-  start({ el, send }) {
+  start({ el, h, send }) {
     const box = el.querySelector('.cells'); if (!box) return;
-    const t0 = performance.now(); let next = 1;
+    const t0 = h.begun('tap'); let next = 1;
     const tap = (b, e) => {
       if (!b || +b.dataset.n !== next) return;
-      b.classList.add('gone'); next += 1;
+      b.classList.add('gone'); next += 1; h.sound('step');
       if (next > 20) send({ ms: e.timeStamp - t0 }); else el.querySelector('[data-next]').textContent = G['tap-so'].next(next);
     };
     box.onpointerdown = (e) => tap(e.target.closest('button'), e);
@@ -321,7 +321,27 @@ const thatThach = {
   note: (id, s) => G['that-thach'].points(s.log.find((l) => l.id === id)?.got ?? 0),
 };
 
+// --- Deep Talk ---
+const tamSu = {
+  poll: 1000,
+  key: ({ data: d }) => d.step,
+  html({ data: d }, h) {
+    const T = G['tam-su'], me = h.view.me, mine = d.who === me, n = (id) => h.esc(h.name(id));
+    const tap = (label, cls, value) => h.btn('send', label, cls, { value: { step: d.step, ...value } });
+    const title = `<div class="teller">${h.face(d.who)}<h2>${mine ? T.yours : T.turn(n(d.who))}</h2></div>`, next = `<p class="hint">${d.next ? T.next(n(d.next)) : T.lastOne}</p>`;
+    if (d.stage === 'draw') return `${title}${mine ? tap(`<b>${T.options[d.level]}</b><span>${T.draw}</span>`, 'deck', { draw: true }) : `<div class="deck"><b>${T.options[d.level]}</b><span>${T.waiting(n(d.who))}</span></div>`}${next}`;
+    const pass = h.view.hostId === me;
+    return `${title}<div class="talk is-${d.level}"><small>${T.options[d.level]}</small><p>${h.esc(d.card)}</p></div>${mine ? `${tap(T.done, 'go wide', { next: true })}${d.swaps ? tap(T.swap(d.swaps), 'link', { swap: true }) : ''}` : `<p>${T.listen}</p>${pass ? tap(T.pass, 'link', { next: true }) : ''}`}${next}`;
+  },
+  show(s, h) {
+    const T = G['tam-su'];
+    return `<h1>${T.lap}</h1>${s.log.length ? `<ul class="told">${s.log.map((l) => `<li>${h.face(l.id)}<div><strong>${h.esc(h.name(l.id))}</strong><span>${h.esc(l.text)}</span></div></li>`).join('')}</ul><p class="hint">${T.thanks}</p>` : `<p>${T.none}</p>`}`;
+  },
+  note: () => '',
+};
+
 export const MORE = {
+  'tam-su': tamSu,
   'that-thach': thatThach,
   'gian-diep': gianDiep,
   guessing, 'bat-song': batSong, 'color-hunt': colorHunt, 'khac-mau': khacMau, 'nho-day': nhoDay, 'tap-so': tapSo, 'gan-nhat': ganNhat, 'doc-vi': docVi };

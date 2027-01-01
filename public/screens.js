@@ -72,9 +72,9 @@ const thatBia = {
       const field = (kind, i, label, hint) => `<label>${label} ${i + 1}<input id="${h.id(kind + i)}" name="${kind}${i}" maxlength="100" placeholder="${hint}" autocomplete="off"></label>`;
       return `<h2>${T.write}</h2><p>${T.privacy}</p><form data-form="facts" class="facts">
         ${[0, 1, 2].map((i) => field('yes', i, T.yes, i ? '' : T.yesHint)).join('')}${[0, 1].map((i) => field('no', i, T.no, i ? '' : T.noHint)).join('')}
-        <p class="msg" data-msg role="status"></p><button class="go wide">${T.save}</button></form>${h.btn('send', T.skip, 'link', { value: { skip: true } })}${count}`;
+        <p class="msg" data-msg role="status"></p><button class="go wide">${T.save}</button></form>${h.btn('send', h.view.current.live.teams[h.view.current.live.unit].length > 1 ? T.skip : T.skipAlone, 'link', { value: { skip: true } })}${count}`;
     }
-    return `<h2>${T.about(h.esc(h.name(d.team)))}</h2><ul class="sheet">${d.facts.map((text, i) => {
+    return `<h2>${T.about(h.esc(h.name(d.team)))}</h2>${d.free ? `<p class="big">${T.free(d.free)}</p>` : ''}<ul class="sheet">${d.facts.map((text, i) => {
       const m = d.marks[i] ?? {};
       const pick = (label, on, value, cls = '') => h.btn('send', label, 'pick ' + cls, { value: { i, ...value } }, `aria-pressed="${on}"${live.mine ? ' disabled' : ''}`);
       return `<li><p>${h.esc(text)}</p><div>${pick(T.truth, m.truth === true, { truth: true }, 'yes')}${pick(T.lie, m.truth === false, { truth: false }, 'no')}</div>
@@ -83,7 +83,7 @@ const thatBia = {
   },
   show(s, h) {
     const T = G['that-bia'];
-    return Object.entries(s.sheets).map(([team, facts]) => `<details${team === h.myTeam ? ' open' : ''}><summary>${h.esc(h.name(team))}: ${T.score(s.scores[team])}</summary><ul class="reveal">${facts.map((f) =>
+    return Object.entries(s.sheets).map(([team, facts]) => `<details${team === h.myTeam ? ' open' : ''}><summary>${h.esc(h.name(team))}: ${T.score(s.scores[team])}</summary>${s.free[team] ? `<p>${T.free(s.free[team])}</p>` : ''}<ul class="reveal">${facts.map((f) =>
       `<li><b class="${f.truth ? 'yes' : 'no'}">${f.truth ? T.truth : T.lie}</b> ${h.esc(f.text)} <em>${h.esc(h.name(f.by))}</em> ${f.mark.truth === f.truth ? '✓' : '✗'}${f.mark.who === f.by ? '✓✓' : ''}</li>`).join('')}</ul></details>`).join('');
   },
   note: (id, s) => G['that-bia'].score(s.scores[id] ?? 0),
@@ -92,7 +92,7 @@ const FLY = { w: 360, h: 480, x: 90, gap: 150, every: 190, speed: 135, g: 1150, 
 const coBay = {
   quiet: true, // everyone plays to the end, so no count of who is done
   html: () => `<div class="sky"><canvas width="${FLY.w}" height="${FLY.h}" tabindex="0" aria-label="${G['co-bay'].tap}"></canvas></div>`,
-  start({ el, live, send }) {
+  start({ el, live, send, h }) {
     const cv = el.querySelector('canvas'), c = cv.getContext('2d'), { gaps } = live.data;
     const over = performance.now() + live.endsIn;
     const gapY = (i) => 90 + (gaps[i % gaps.length] / 1000) * (FLY.h - 180 - 60) + 30;
@@ -108,7 +108,7 @@ const coBay = {
       e?.preventDefault();
       if (performance.now() > over) return;
       if (alive === 'down') { if (performance.now() - fell < 350) return; reset(); }
-      alive = 'fly'; v = FLY.flap; wing = 1;
+      alive = 'fly'; v = FLY.flap; wing = 1; h.sound('flap');
     };
     let fell = 0;
     // Fixed steps, so the flight is the same on a slow and a fast phone.
@@ -122,7 +122,7 @@ const coBay = {
         const px = poleX(i);
         if (Math.abs(px - FLY.x) < FLY.pole / 2 + FLY.r - 3 && Math.abs(y - gapY(i)) > FLY.gap / 2 - FLY.r + 3) hit = true;
       }
-      if (hit) { alive = 'down'; fell = performance.now(); report(); }
+      if (hit) { alive = 'down'; fell = performance.now(); h.sound('fall'); report(); }
     };
     const draw = () => {
       const sky = c.createLinearGradient(0, 0, 0, FLY.h); sky.addColorStop(0, '#6fc3f7'); sky.addColorStop(1, '#fff1c9');
@@ -225,11 +225,11 @@ const veDoan = {
 const phanXa = {
   html: (live, h) => (live.mine ? `<p class="big">${live.mine.early ? G['phan-xa'].early : h.S.sec(live.mine.ms)}</p>` : `<button type="button" class="pad" data-pad>${G['phan-xa'].wait}</button>`),
   key: (live) => !!live.mine,
-  start({ el, live, send }) {
+  start({ el, live, send, h }) {
     const pad = el.querySelector('[data-pad]'); if (!pad) return;
     let green = null, sent = false;
     const t = setTimeout(() => { pad.classList.add('on'); pad.textContent = G['phan-xa'].now; requestAnimationFrame((n) => { green = n; }); }, live.data.wait);
-    const tap = (e) => { e.preventDefault(); if (sent) return; sent = true; clearTimeout(t); const ms = e.timeStamp - green; send(green === null ? { early: true } : { ms: Math.max(0, ms) }); };
+    const tap = (e) => { e.preventDefault(); if (sent) return; sent = true; clearTimeout(t); h.sound(green === null ? 'wrong' : 'step'); const ms = e.timeStamp - green; send(green === null ? { early: true } : { ms: Math.max(0, ms) }); };
     pad.addEventListener('pointerdown', tap); pad.addEventListener('keydown', (e) => { if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')) tap(e); });
     return { stop: () => clearTimeout(t) };
   },
@@ -243,11 +243,11 @@ const dungGiay = {
     const T = G['dung-giay'], goal = (live.data.target / 1000).toFixed(1).replace('.', ',');
     return `<p class="ask">${T.target}</p><p class="clock">${goal}</p>${live.mine ? `<p class="big">${h.S.sec(live.mine.ms)}</p><p>${T.off(Math.abs(live.mine.ms - live.data.target))}</p>` : `<p class="big" data-run>0,0</p><button type="button" class="pad on" data-pad>${T.stop}</button>`}`;
   },
-  start({ el, live, send }) {
+  start({ el, h, send }) {
     const pad = el.querySelector('[data-pad]'); if (!pad) return;
-    const run = el.querySelector('[data-run]'), t0 = performance.now(); let sent = false;
+    const run = el.querySelector('[data-run]'), t0 = h.begun('stop'); let sent = false;
     const t = setInterval(() => { const s = (performance.now() - t0) / 1000; run.textContent = s < 2 ? s.toFixed(1).replace('.', ',') : '?'; }, 50);
-    const tap = (e) => { e.preventDefault(); if (sent) return; sent = true; send({ ms: Math.min(16000, e.timeStamp - t0) }); };
+    const tap = (e) => { e.preventDefault(); if (sent) return; sent = true; h.sound('step'); send({ ms: Math.min(16000, e.timeStamp - t0) }); };
     pad.addEventListener('pointerdown', tap); pad.addEventListener('keydown', (e) => { if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')) tap(e); });
     return { stop: () => clearInterval(t) };
   },

@@ -3,28 +3,37 @@ import { S, G } from './strings.vi.js';
 import { CATALOG } from './catalog.js';
 import { SCREENS } from './screens.js';
 import { critter, flag, tintOf, TEAM_TINT, COUNT } from './critters.js';
+import { gameIcon, colorOf, icon } from './icons.js';
+import { qr } from './qr.js';
+import { play as playSound, wake as wakeSound, cues, ticks } from './sound.js';
+import confetti from './vendor/confetti.js';
 
 const SPIN_MS = 4500; // as in lib/room.js
 const TIMES = [15, 30, 60, 90, 0];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 let mounts = 0;
 
-export function mount(root, { api, storage, link = () => null, code: startCode = '', onNews, onView }) {
+export function mount(root, { api, storage, link = () => null, code: startCode = '', onNews, onView, audible = () => true }) {
   const uid = 'm' + ++mounts;
   const seatOf = () => storage.get('seat') ?? null; // { code, token }
   const ui = {
     screen: 'home', view: null, version: null, msg: '', offline: false, sure: null,
     find: { people: 4, type: '', goal: 'rounds', target: { rounds: 5, points: 10 }, time: 0 }, touched: false,
-    game: null, wheel: null, wheelSeen: 0, option: {}, who: 'last', prefill: startCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4),
+    game: null, tab: 'room', rest: '', wheel: null, wheelSeen: 0, option: {}, who: 'last', prefill: startCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4),
   };
+  // A scanned code for another room wins over the seat this phone had before.
+  if (ui.prefill.length === 4 && seatOf() && seatOf().code !== ui.prefill) storage.set('seat', null);
   let timer = null, play = null, drawn = '', spot = '', stopped = false, asking = false, sureTimer = null, wake = null;
 
   root.classList.add('hub');
-  root.innerHTML = '<main></main><p class="toast" role="status" hidden></p>';
-  const main = root.firstChild, toast = root.lastChild;
+  root.innerHTML = '<div class="over" hidden><div class="menu" role="dialog" aria-modal="true" aria-label="' + S.menu + '"></div></div><main></main><p class="toast" role="status" hidden></p>';
+  const [over, main, toast] = root.children, menu = over.firstChild;
+
+  const sound = (name) => { if (!storage.get('mute') && audible()) playSound(name); };
 
   // --- helpers for markup ---
   const values = new Map(); let nextValue = 0;
+  const forgetButtons = (area) => area.querySelectorAll('[data-v]').forEach((b) => values.delete(b.dataset.v));
   const h = {
     S, esc, id: (n) => `${uid}-${n}`,
     btn(act, label, cls = '', data = {}, extra = '') {
@@ -33,7 +42,13 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     },
     // A team of one goes by its member's name. Players the app adds itself are b1, b2, ...
     name: (id) => { const one = alone(id); return one ? h.name(one) : S.team[id] ?? S.bot[id] ?? ui.view?.players.find((p) => p.id === id)?.name ?? ''; },
-    face: (id) => face(id),
+    face: (id) => face(id), sound,
+    // When this phone first showed this round, so that loading the page again does not restart its clock.
+    begun(what) {
+      const v = ui.view, key = [v.code, v.step, v.current.live.n, what].join('.'), old = storage.get('begun');
+      if (old?.key !== key) storage.set('begun', { key, at: Date.now() });
+      return performance.now() - Math.max(0, old?.key === key ? Date.now() - old.at : 0);
+    },
     get view() { return ui.view; },
     get myTeam() { return ui.view?.current?.last?.teams && Object.keys(ui.view.current.last.teams).find((t) => ui.view.current.last.teams[t].includes(ui.view.me)); },
   };
@@ -44,12 +59,18 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   const face = (id) => (alone(id) ? critter(looks(alone(id))) : id in TEAM_TINT ? flag(id) : critter(looks(id)));
   const isHost = () => ui.view?.hostId === ui.view?.me;
   const here = () => ui.view.players.filter((p) => !p.left);
+  const tags = (p) => [p.id === ui.view.me && S.you, p.id === ui.view.hostId && S.host, p.away && S.away].filter(Boolean).join(', ');
   const err = (e) => S.errors[e?.code] ?? S.errors.other;
   const msg = () => `<p class="msg" data-msg role="status">${esc(ui.msg)}</p>`;
   const sure = (act, label, data) => h.btn(act, ui.sure === act + (data?.id ?? '') ? S.confirm : label, 'plain', { ...data, sure: act + (data?.id ?? '') });
   const stepper = (label, key, value, min, max, show = value) => `<div class="field"><span>${label}</span><div class="stepper" role="group" aria-label="${label}">${h.btn('step', '−', '', { key, by: -1, min, max }, `aria-label="${S.less}"${value <= min ? ' disabled' : ''}`)}<output>${show}</output>${h.btn('step', '+', '', { key, by: 1, min, max }, `aria-label="${S.more}"${value >= max ? ' disabled' : ''}`)}</div></div>`;
   const choice = (label, key, now, list) => `<div class="field wide"><span>${label}</span><div class="choice" role="group" aria-label="${label}">${list.map(([v, text]) => h.btn('choose', text, '', { key, v }, `aria-pressed="${v === now}"`)).join('')}</div></div>`;
 
+  // A native list: on a phone it opens as the system's own picker and takes one line here.
+  const picker = (label, key, now, list) => `<label class="line"><span>${label}</span><select id="${h.id(key)}" data-pick="${key}">${list.map(([v, text]) => `<option value="${v}"${v === now ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`;
+  const tabs = (act, now, list, cls = 'tabs') => `<div class="${cls}" role="group">${list.map(([v, text]) => h.btn(act, text, '', { v }, `data-tab="${v}" aria-pressed="${v === now}"`)).join('')}</div>`;
+  // The two halves of the home page and of the lobby, within reach of a thumb.
+  const foot = () => `<nav class="foot">${[['room', ui.view ? 'people' : 'home', S.tabs[ui.view ? 'room' : 'home']], ['games', 'play', S.tabs.games]].map(([v, pic, text]) => h.btn('tab', `${icon(pic)}<span>${text}</span>`, '', { v }, `data-tab="${v}"${v === ui.tab ? ' aria-current="page"' : ''}`)).join('')}</nav>`;
   function ranking(rows, { note, teams } = {}) {
     const n = Math.max(1, ...rows.map((r) => r.points));
     return `<ol class="rank">${rows.map((r) => `<li class="${(alone(r.id) ?? r.id) === ui.view.me ? 'me' : ''}"><b>${r.rank}</b>${face(r.id)}<div><strong>${esc(h.name(r.id))}</strong>${teams?.[r.id]?.length > 1 ? `<small>${teams[r.id].map((id) => esc(h.name(id))).join(', ')}</small>` : ''}<i style="width:${(r.points / n) * 100}%;background:${tint(r.id)}"></i></div><em>${S.points(r.points)}</em></li>`).join('')}</ol>`;
@@ -61,49 +82,67 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   }
 
   // --- screens ---
-  const poster = () => `<div class="poster" aria-hidden="true">${[7, 1, 3, 5, 0, 8, 9, 2].map(critter).join('')}</div>`;
-  const nameField = () => `<label>${S.yourName}<input id="${h.id('name')}" name="name" maxlength="16" autocomplete="nickname" value="${esc(storage.get('name') ?? '')}"></label>`;
+  // The river behind the title and the lobby.
+  const river = `<svg class="river" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <circle cx="322" cy="70" r="46" fill="#fff3b8"/><circle cx="322" cy="70" r="33" fill="#ffd23f"/>
+    <g fill="#fff"><path d="M-6 42a15 15 0 0 1 21-14 21 21 0 0 1 39 5 13 13 0 0 1 5 25H4a14 14 0 0 1-10-16z"/><path d="M232 46a10 10 0 0 1 14-9 14 14 0 0 1 26 3 9 9 0 0 1 3 17h-36a10 10 0 0 1-7-11z" opacity=".8"/></g>
+    <g transform="translate(0 34)"><path d="M-60 210q50-62 110-36 44-56 108-14 56-40 104 4 50-44 112-8 40-14 86 26v60H-60z" fill="#5fc48f"/>
+    <path d="M-60 222q70-36 130-12 70-34 140 0 70-30 130 0 60-24 120 10v80H-60z" fill="#2f9f74"/>
+    <g fill="#1f7f5e"><path d="m26 156 20 44H6zM26 176l24 40H2zM352 150l21 46h-42zM352 172l26 44h-52zM386 168l17 38h-34z"/></g></g></svg>`;
+  const wave = '<svg class="wave" viewBox="0 0 400 24" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10q25-14 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0v14H0z"/></svg>';
+  const scene = () => `<div class="scene" aria-hidden="true"><div class="crew">${[7, 3, 8, 5, 1].map(critter).join('')}</div><div class="log"></div>${wave}</div>`;
+  const logo = () => `<h1 class="logo">${icon('crown')}${S.app.split(' ').map((w) => `<span>${w}</span>`).join(' ')}</h1>`;
+  const nameField = () => `<label><span>${S.yourName}</span><input id="${h.id('name')}" name="name" maxlength="16" autocomplete="nickname" value="${esc(storage.get('name') ?? '')}"></label>`;
 
-  const homeView = () => `<header class="hero"><h1>${S.app}</h1><p>${S.tagline}</p>${poster()}</header>
-    <section class="panel join">${nameField()}${msg()}
+  const homeView = () => (ui.tab === 'games' ? finder() : `<header class="hero">${river}${logo()}<p>${S.tagline}</p>${scene()}</header>
+    <section class="join"><div class="sheetcard">${nameField()}${msg()}
       ${ui.prefill ? '' : h.btn('create', S.create, 'go wide')}
-      <form data-form="join" class="row"><label>${ui.prefill ? S.code : S.or}<input id="${h.id('code')}" name="code" value="${esc(ui.prefill)}" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7PM"></label><button class="${ui.prefill ? 'go' : 'dark'}">${S.join}</button></form>
-      ${ui.prefill ? h.btn('create', S.create, 'link') : ''}</section>${finder()}`;
+      <form data-form="join" class="row"><input id="${h.id('code')}" name="code" value="${esc(ui.prefill)}" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="${S.code}" placeholder="${S.code}"><button class="${ui.prefill ? 'go' : 'dark'}">${S.join}</button></form>
+      ${ui.prefill ? h.btn('create', S.create, 'link wide') : ''}</div></section>`) + foot();
 
   function finder() {
     const f = ui.find;
     if (ui.view && !ui.touched) f.people = Math.min(12, Math.max(2, here().length));
     const list = fits();
-    return `<section class="panel find"><h2>${S.findTitle}</h2><div class="fields">
+    const goalText = f.goal === 'points' ? S.ptsN(f.target.points) : S.roundsN(f.target.rounds);
+    return `<section class="find">
+      <div class="spinrow"><h2>${S.found(list.length)}</h2>${list.length > 1 && (!ui.view || isHost()) ? h.btn('spin', `${wheelIcon}<span>${S.spin}</span>`, 'go spin') : ''}</div>
+      <div class="tabs" role="group" aria-label="${S.type}">${[['', S.any], ...Object.entries(S.types)].map(([v, text]) => h.btn('choose', text, '', { key: 'type', v }, `aria-pressed="${v === f.type}"`)).join('')}</div>
+      <details class="more"><summary>${S.moreOptions}<small>${S.peopleN(f.people)}, ${goalText}${f.time ? `, ${S.secs(f.time)}` : ''}</small></summary>
       ${stepper(S.people, 'people', f.people, 2, 12)}
-      ${stepper(S.target[f.goal], 'target', f.target[f.goal], 1, f.goal === 'points' ? 50 : 20, f.goal === 'points' ? S.ptsN(f.target.points) : S.roundsN(f.target.rounds))}
-      ${choice(S.type, 'type', f.type, [['', S.any], ...Object.entries(S.types)])}${f.type ? `<p class="hint">${S.typeHint[f.type]}</p>` : ''}
-      ${choice(S.goal, 'goal', f.goal, Object.entries(S.goals))}
-      ${choice(S.time, 'time', f.time, TIMES.map((t) => [t, t ? S.secs(t) : S.anyTime]))}</div>
-      <h3 aria-live="polite">${list.length ? S.found(list.length) : S.none}</h3>
-      ${list.length > 1 && (!ui.view || isHost()) ? h.btn('spin', `${wheelIcon}<span>${S.spin}</span>`, 'go wide spin') : ''}
-      <ul class="games">${list.map((g) => `<li>${h.btn('open', `<strong>${G[g.id].name}</strong><span>${G[g.id].line}</span><small><b class="type is-${g.type}">${S.types[g.type]}</b> ${S.secs(g.time)}, ${S.range(g.min, g.max)}</small>`, 'game', { id: g.id })}</li>`).join('')}</ul></section>`;
+      ${picker(S.time, 'time', f.time, TIMES.map((t) => [t, t ? S.secs(t) : S.anyTime]))}
+      ${targets()}</details>
+      ${list.length ? '' : `<p role="status">${S.none}</p>`}
+      <ul class="games">${list.map((g) => `<li>${h.btn('open', `${gameIcon(g.id)}<strong>${G[g.id].name}</strong>`, 'game', { id: g.id }, `style="--g:${colorOf(g.id)}"`)}</li>`).join('')}</ul></section>`;
+  }
+  function targets() {
+    const f = ui.find;
+    return `${picker(S.goal, 'goal', f.goal, Object.entries(S.goals))}${stepper(S.target[f.goal], 'target', f.target[f.goal], 1, f.goal === 'points' ? 50 : 20, f.goal === 'points' ? S.ptsN(f.target.points) : S.roundsN(f.target.rounds))}`;
   }
 
+  const calm = (id) => !!CATALOG.find((g) => g.id === id)?.calm;
   const fits = () => { const f = ui.find; return CATALOG.filter((g) => f.people >= g.min && f.people <= g.max && (!f.type || g.type === f.type) && (!f.time || g.time <= f.time)); };
-  const wheelIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fff"/>${[0, 120, 240].map((a) => `<path d="M12 12V2A10 10 0 0 1 20.7 7z" fill="var(--ink)" transform="rotate(${a} 12 12)"/>`).join('')}</svg>`;
+  const wheelIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff"/>${['#d8392c', '#0c68ab', '#0f7d4f', '#8a3ab0'].map((c, i) => `<path d="M12 12V3a9 9 0 0 1 9 9z" fill="${c}" transform="rotate(${i * 90} 12 12)"/>`).join('')}<circle cx="12" cy="12" r="2.500" fill="#fff"/></svg>`;
   function wheelView() {
     const { ids, pick } = ui.wheel, n = ids.length, part = 360 / n, at = (deg, r) => `${(100 + r * Math.sin((deg * Math.PI) / 180)).toFixed(2)} ${(100 - r * Math.cos((deg * Math.PI) / 180)).toFixed(2)}`;
     const slices = ids.map((id, i) => `<g transform="rotate(${i * part} 100 100)">${n === 1 ? '<circle cx="100" cy="100" r="96" class="w0"/>' : `<path d="M100 100L${at(-part / 2, 96)}A96 96 0 0 1 ${at(part / 2, 96)}z" class="w${n % 4 === 1 && i === n - 1 ? 2 : i % 4}"/>`}<text x="100" y="0" transform="rotate(90 100 100) translate(-88 103.500)">${G[id].name}</text></g>`).join('');
     const game = G[ids[pick]], can = !ui.view || isHost();
     return `${ui.view ? roomBar() : `<header class="bar"><b>${S.app}</b></header>`}<section class="stage wheel"><h2 data-head>${S.spinning}</h2><div class="dial"><svg viewBox="0 0 200 200" role="img" aria-label="${S.wheel}"><g data-disc>${slices}</g><circle cx="100" cy="100" r="11" fill="#fff" stroke="var(--ink)" stroke-width="4"/></svg><i aria-hidden="true"></i></div>
-      <div data-result hidden role="status"><h1>${game.name}</h1><p>${game.line}</p>${can ? `${h.btn('open', S.playThis, 'go wide', { id: ids[pick] })}<p class="pair">${h.btn('spin', S.spinAgain, 'plain')}${h.btn('closeWheel', S.pickMyself, 'plain')}</p>` : `<p>${S.waitHost}</p>${h.btn('closeWheel', S.close, 'plain')}`}</div></section>`;
+      <div data-result hidden role="status">${gameIcon(ids[pick])}<h1>${game.name}</h1><p>${game.line}</p>${can ? `${h.btn('open', S.playThis, 'go wide', { id: ids[pick] })}<p class="pair">${h.btn('spin', S.spinAgain, 'plain')}${h.btn('closeWheel', S.pickMyself, 'plain')}</p>` : `<p>${S.waitHost}</p>${h.btn('closeWheel', S.close, 'plain')}`}</div></section>`;
   }
   function turnWheel() {
     const { ids, pick, start } = ui.wheel, disc = main.querySelector('[data-disc]'), gone = performance.now() - start;
-    const end = 360 * 6 - (pick * 360) / ids.length, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const end = 360 * 6 - (pick * 360) / ids.length, quiet = still(), loud = !ui.view || isHost();
     disc.style.transform = `rotate(${end}deg)`;
-    const finish = () => { main.querySelector('[data-head]').textContent = S.landed; main.querySelector('[data-result]').hidden = false; };
-    if (gone >= SPIN_MS || still) { finish(); return {}; }
+    const finish = () => { if (loud) sound('right'); main.querySelector('[data-head]').textContent = S.landed; main.querySelector('[data-result]').hidden = false; };
+    if (gone >= SPIN_MS || quiet) { finish(); return {}; }
     const a = disc.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${end}deg)` }], { duration: SPIN_MS, easing: 'cubic-bezier(.12,.7,.1,1)' });
     a.currentTime = gone;
-    const t = setTimeout(finish, SPIN_MS - gone);
-    return { stop: () => clearTimeout(t) };
+    // A click for every slice that passes the pointer.
+    let slice = 0;
+    const turn = setInterval(() => { const m = new DOMMatrix(getComputedStyle(disc).transform), k = Math.round((Math.atan2(m.b, m.a) * ids.length) / (2 * Math.PI)); if (k !== slice) { slice = k; if (loud) sound('spin'); } }, 50);
+    const t = setTimeout(() => { clearInterval(turn); finish(); }, SPIN_MS - gone);
+    return { stop() { clearTimeout(t); clearInterval(turn); } };
   }
   function spinHere(ids, pick, n, ago = 0) { ui.wheel = { ids, pick, n, start: performance.now() - ago }; ui.wheelSeen = n; ui.game = null; }
 
@@ -119,67 +158,99 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   function gameView() {
     const g = CATALOG.find((x) => x.id === ui.game), t = G[g.id], f = ui.find, n = ui.view ? here().length : 0;
     return `<header class="bar">${h.btn('back', S.back, 'plain')}${ui.view ? `<b>${S.room} ${ui.view.code}</b>` : ''}</header>
-      <section class="panel detail"><h1>${t.name}</h1><p>${t.line}</p><p class="chips"><b class="type is-${g.type}">${S.types[g.type]}</b><span>${S.secs(g.time)}</span><span>${S.range(g.min, g.max)}</span></p>
-      <h3>${S.rules}</h3><ul class="rules">${t.rules.map((r) => `<li>${r}</li>`).join('')}</ul>
-      ${ui.view && g.type === 'team' ? teamsPanel() : ''}
-      ${ui.view && !isHost() ? `<p class="hint">${S.onlyHost}</p>` : ui.view ? `<div class="fields">${choice(S.goal, 'goal', f.goal, Object.entries(S.goals))}
-        ${stepper(S.target[f.goal], 'target', f.target[f.goal], 1, f.goal === 'points' ? 50 : 20, f.goal === 'points' ? S.ptsN(f.target.points) : S.roundsN(f.target.rounds))}
-        ${g.options ? choice(t.option, 'option', ui.option[g.id] ?? g.options[0], g.options.map((o) => [o, t.options[o]])) : ''}
-        ${choice(S.penalty, 'who', ui.who, Object.entries(S.who))}
-        ${ui.who === 'none' ? '' : `<label>${S.penaltyWhat}<input id="${h.id('penalty')}" name="penalty" maxlength="60" placeholder="${S.penaltyHint}" value="${esc(storage.get('penalty') ?? '')}"></label>`}</div>
-        ${msg()}${n < g.min || n > g.max ? `<p>${S.roomHas(n)} ${S.errors.need_players}</p>` : ''}${h.btn('start', S.start, 'go wide', { id: g.id }, n < g.min || n > g.max ? 'disabled' : '')}`
-        : `${nameField()}${msg()}${h.btn('create', S.createAndPlay, 'go wide')}`}</section>`;
+      <section class="cover">${gameIcon(g.id)}<div><h1>${t.name}</h1><p>${t.line}</p></div><p class="chips"><b>${S.types[g.type]}</b><b>${icon('time')}${S.secs(g.time)}</b><b>${icon('people')}${S.range(g.min, g.max)}</b></p></section>
+      <section class="panel detail">${ui.view && g.type === 'team' ? teamsPanel() : ''}
+      ${ui.view && isHost() ? `${g.options ? picker(t.option, 'option', ui.option[g.id] ?? g.options[0], g.options.map((o) => [o, t.options[o]])) : ''}${g.calm ? '' : targets()}
+        ${g.calm ? '' : picker(S.penalty, 'who', ui.who, Object.entries(S.who))}
+        ${g.calm || ui.who === 'none' ? '' : `<label class="line"><span>${S.penaltyWhat}</span><input id="${h.id('penalty')}" name="penalty" maxlength="60" placeholder="${S.penaltyHint}" value="${esc(storage.get('penalty') ?? '')}"></label>`}` : ''}
+      <details class="more"${ui.view && isHost() ? '' : ' open'}><summary>${S.rules}</summary><ul class="rules">${t.rules.map((x) => `<li>${x}</li>`).join('')}</ul></details>
+      ${ui.view && !isHost() ? `<p class="hint">${S.onlyHost}</p>` : ui.view ? `<div class="dock">${msg()}${n < g.min || n > g.max ? `<p>${S.roomHas(n)} ${S.errors.need_players}</p>` : ''}${h.btn('start', S.start, 'go wide', { id: g.id }, n < g.min || n > g.max ? 'disabled' : '')}</div>`
+        : `${nameField()}<div class="dock">${msg()}${h.btn('create', S.createAndPlay, 'go wide')}</div>`}</section>`;
   }
 
-  const roomBar = () => `<header class="bar"><b class="code">${ui.view.code}</b>${ui.view.current ? `<span>${G[ui.view.current.gameId].name}</span>` : `<span>${S.app}</span>`}${h.btn('menu', S.menu, 'plain')}</header>${ui.offline ? `<p class="offline">${S.offline}</p>` : ''}`;
+  const roomBar = () => `<header class="bar">${ui.view.current || ui.tab === 'games' ? `<b class="code">${ui.view.code}</b>` : ''}${ui.view.current ? `<span>${G[ui.view.current.gameId].name}</span>` : `<span>${S.app}</span>`}${h.btn('menu', S.menu, 'plain')}</header>${ui.offline ? `<p class="offline">${S.offline}</p>` : ''}`;
 
   function lobbyView() {
     const v = ui.view;
-    return `${roomBar()}<section class="lobby"><p>${S.code}</p><p class="roomcode">${v.code}</p><p class="row center">${link(v.code) ? h.btn('invite', S.invite, 'dark') : ''}${h.btn('copy', S.copyCode, 'plain')}</p>
-      <h2>${S.inRoom(here().length)}</h2><ul class="crowd">${here().map((p) => `<li>${face(p.id)}<span>${esc(p.name)}</span><small>${[p.id === v.me && S.you, p.id === v.hostId && S.host].filter(Boolean).join(', ')}</small></li>`).join('')}</ul>${isHost() ? '' : `<p>${S.waitHost}</p>`}</section>
-      ${v.night.rounds ? `<section class="panel"><h2>${S.night}</h2>${ranking(v.night.standings)}<h3>${S.played}</h3><ul class="played">${v.history.map((x) => `<li><strong>${G[x.gameId].name}</strong> ${esc(S.wins(x.winners.map(h.name).join(', '), x.rounds))}</li>`).join('')}</ul></section>` : ''}
-      ${finder()}`;
+    if (ui.tab === 'games') return roomBar() + finder() + foot();
+    return `${roomBar()}<section class="lobby">${river}<p>${S.code}</p><p class="roomcode" aria-label="${[...v.code].join(' ')}">${[...v.code].map((c) => `<span aria-hidden="true">${c}</span>`).join('')}</p><p class="row center">${h.btn('qr', S.qr, 'dark')}${link(v.code) ? h.btn('invite', S.invite, 'plain') : h.btn('copy', S.copyCode, 'plain')}</p>
+      <h2>${S.inRoom(here().length)}</h2><ul class="crowd">${here().map((p) => `<li${p.away ? ' class="away"' : ''}>${face(p.id)}<span>${esc(p.name)}</span><small>${tags(p)}</small></li>`).join('')}</ul>${isHost() ? h.btn('tab', S.pickGame, 'go wide', { v: 'games' }) : `<p class="wait">${S.waitHost}</p>`}
+      ${v.night.rounds ? `<details class="more"><summary>${S.night}</summary>${ranking(v.night.standings)}<h3>${S.played}</h3><ul class="played">${v.history.map((x) => `<li><strong>${G[x.gameId].name}</strong> ${esc(x.winners.length ? S.wins(x.winners.map(h.name).join(', '), x.rounds) : S.roundsN(x.rounds))}</li>`).join('')}</ul></details>` : ''}</section>
+      ${foot()}`;
   }
 
+  const medal = (n) => (n <= 3 ? icon(['gold', 'silver', 'bronze'][n - 1]) : '');
   function restView() {
     const v = ui.view, c = v.current, { last } = c, scr = SCREENS[c.gameId];
+    if (calm(c.gameId)) return `${roomBar()}<section class="panel">${scr.show(last.shown, h)}</section>
+      <div class="dock">${msg()}${isHost() ? `<p class="pair">${h.btn('do', S.finish, 'plain', { type: 'endGame' })}${h.btn('do', S.nextLap, 'go', { type: 'nextRound' })}</p>` : `<p class="hint">${S.waitNext}</p>`}</div>`;
     const mine = last.rows.find((r) => r.id === (last.teams ? h.myTeam : v.me)), hit = last.rows.filter((r) => r.penalty);
     const over = c.goal === 'points' ? c.standings[0].points >= c.target : c.played >= c.target;
     const same = last.rows.every((r) => r.place === 1), place = mine && S.place(mine.place, mine.last);
+    const won = mine?.place === 1 && !same;
     const champs = c.standings.filter((r) => r.rank === 1).map((r) => h.name(r.id)).join(', ');
-    return `${roomBar()}<section class="verdict ${!mine ? '' : same ? '' : mine.place === 1 ? 'win' : mine.penalty ? 'lose' : ''}"><p>${S.result(c.played)}</p><h1>${!mine ? S.satOut : same ? S.allSame : last.teams?.[mine.id].length > 1 ? S.teamWas(h.name(mine.id), place) : S.youWere(place)}</h1>${mine?.penalty ? `<p class="fine">${esc(c.penalty || S.penaltyDefault)}</p>` : ''}</section>
-      <section class="panel">${scr.show(last.shown, h)}<ol class="round">${last.rows.map((r) => `<li class="${r.penalty ? 'hit' : ''}"><b>${S.place(r.place, r.last)}</b>${face(r.id)}<div><strong>${esc(h.name(r.id))}</strong><small>${esc(scr.note(r.id, last.shown, h))}</small></div><em>${S.plus(r.points)}</em></li>`).join('')}</ol>
-      ${hit.length && c.who !== 'none' ? `<p class="fineall"><b>${esc(c.penalty || S.penaltyDefault)}</b>: ${esc(hit.map((r) => h.name(r.id)).join(', '))}</p>` : ''}
-      ${msg()}${isHost() ? `<p class="pair">${h.btn('do', over ? S.finish : S.next, 'go', { type: over ? 'endGame' : 'nextRound' })}${h.btn('do', over ? S.again : S.finish, 'plain', { type: over ? 'nextRound' : 'endGame' })}</p>` : `<p class="hint">${S.waitNext}</p>`}</section>
-      <section class="stand"><h2>${over ? esc(S.champion(champs)) : S.board}</h2>${podium(c.standings)}${ranking(c.standings, { teams: last.teams })}<p class="hint">${c.goal === 'points' ? S.goalPoints(c.target) : S.goalRounds(c.played, c.target)}. ${S.how}</p></section>`;
+    const tab = ui.rest || 'round'; // the answers first, also after the last round
+    const round = () => `<section class="panel">${scr.show(last.shown, h)}<ol class="round">${last.rows.map((r) => `<li class="${r.penalty ? 'hit' : ''}"><b>${same || r.last ? '' : medal(r.place)}<span>${S.place(r.place, r.last)}</span></b>${face(r.id)}<div><strong>${esc(h.name(r.id))}</strong><small>${esc(scr.note(r.id, last.shown, h))}</small></div><em>${S.plus(r.points)}</em></li>`).join('')}</ol>
+      ${hit.length && c.who !== 'none' ? `<p class="fineall"><b>${esc(c.penalty || S.penaltyDefault)}</b>: ${esc(hit.map((r) => h.name(r.id)).join(', '))}</p>` : ''}</section>`;
+    const board = () => `<section class="stand">${over ? `<h2>${esc(S.champion(champs))}</h2>` : ''}${podium(c.standings)}${ranking(c.standings, { teams: last.teams })}<p class="hint">${c.goal === 'points' ? S.goalPoints(c.target) : S.goalRounds(c.played, c.target)}. ${S.how}</p></section>`;
+    return `${roomBar()}<section class="verdict ${won ? 'win' : mine?.penalty && !same ? 'lose' : ''}">${mine ? `<div class="star">${face(mine.id)}</div>` : ''}<div><p>${S.result(c.played)}${over ? `. ${esc(S.champion(champs))}` : ''}</p><h1>${!mine ? S.satOut : same ? S.allSame : last.teams?.[mine.id].length > 1 ? S.teamWas(h.name(mine.id), place) : S.youWere(place)}</h1>${mine?.penalty ? `<p class="fine">${esc(c.penalty || S.penaltyDefault)}</p>` : ''}</div></section>
+      ${tabs('rest', tab, [['round', S.thisRound], ['board', S.board]], 'tabs two-tabs')}${tab === 'round' ? round() : board()}
+      <div class="dock">${msg()}${isHost() ? `<p class="pair">${h.btn('do', over ? S.again : S.finish, 'plain', { type: over ? 'nextRound' : 'endGame' })}${h.btn('do', over ? S.finish : S.next, 'go', { type: over ? 'endGame' : 'nextRound' })}</p>` : `<p class="hint">${S.waitNext}</p>`}</div>`;
   }
 
   function liveView() {
     const v = ui.view, c = v.current, l = c.live;
-    if (l.phase === 'ready') return `${roomBar()}<section class="stage ready"><p>${S.round(l.n)}. ${S.ready}</p><p class="count" data-count></p><h1>${G[c.gameId].name}</h1><p>${G[c.gameId].line}</p></section>`;
+    if (l.phase === 'ready') return `${roomBar()}<section class="stage ready"><p class="big">${S.round(l.n)}. ${S.ready}</p><div class="burst">${gameIcon(c.gameId)}</div><p class="count" data-count></p><h1>${G[c.gameId].name}</h1><p>${G[c.gameId].line}</p></section>`;
     if (!l.playing) return `${roomBar()}<section class="stage"><p class="big">${S.sitting}</p></section>`;
     return `${roomBar()}<div class="time"><i></i></div><section class="stage" data-game="${c.gameId}">${SCREENS[c.gameId].html(l, h)}</section><p class="done" data-done></p>`;
   }
 
+  function qrView() {
+    const v = ui.view, url = link(v.code);
+    return `<header class="bar"><b class="code">${v.code}</b><span>${S.qrInvite}</span>${h.btn('menu', S.close, 'plain')}</header><section class="panel scan">${qr(url ?? v.code, S.qr)}
+      <p class="roomcode" aria-label="${[...v.code].join(' ')}">${[...v.code].map((c) => `<span aria-hidden="true">${c}</span>`).join('')}</p><p>${url ? S.qrHow : S.qrDemo}</p>
+      <p class="pair">${url ? h.btn('invite', S.invite, 'dark') : ''}${h.btn('copy', S.copyCode, 'plain')}</p><p class="hint" role="status">${S.inRoom(here().length)}</p></section>`;
+  }
   function menuView() {
     const v = ui.view;
+    if (ui.menu === 'qr') return qrView();
     return `<header class="bar"><b class="code">${v.code}</b><span>${S.menu}</span>${h.btn('menu', S.close, 'plain')}</header><section class="panel"><h2>${S.inRoom(here().length)}</h2>
-      <ul class="people">${here().map((p) => `<li>${face(p.id)}<strong>${esc(p.name)}</strong><small>${[p.id === v.me && S.you, p.id === v.hostId && S.host].filter(Boolean).join(', ')}</small>${isHost() && p.id !== v.me ? sure('kick', S.kick, { id: p.id }) : ''}</li>`).join('')}</ul>${msg()}
-      ${link(v.code) ? h.btn('invite', S.invite, 'dark wide') : h.btn('copy', S.copyCode, 'dark wide')}
+      <ul class="people">${here().map((p) => `<li${p.away ? ' class="away"' : ''}>${face(p.id)}<strong>${esc(p.name)}</strong><small>${tags(p)}</small>${isHost() && p.id !== v.me ? sure('kick', S.kick, { id: p.id }) : ''}</li>`).join('')}</ul>${msg()}
+      ${h.btn('qr', S.qrInvite, 'dark wide')}
+      ${h.btn('mute', S.sound(!storage.get('mute')), 'plain')}
       ${isHost() ? (v.current ? sure('endGame', S.stop) : '') : `${sure('claimHost', S.claim)}<p class="hint">${S.claimHint}</p>`}${sure('leave', S.leave)}</section>`;
   }
 
   // --- drawing ---
+  const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function cheer() {
+    if (still()) return;
+    root.querySelector('.cheer')?.remove();
+    const cv = document.createElement('canvas'); cv.className = 'cheer'; cv.style.height = `${root.clientHeight}px`; root.append(cv);
+    const fire = confetti.create(cv, { resize: true }), colors = ['#ffc933', '#ff5a4e', '#2bb7c9', '#8a3ab0', '#ffffff'];
+    fire({ particleCount: 70, angle: 60, spread: 60, startVelocity: 42, origin: { x: 0, y: .55 }, colors });
+    fire({ particleCount: 70, angle: 120, spread: 60, startVelocity: 42, origin: { x: 1, y: .55 }, colors }).then(() => cv.remove());
+  }
   function pageKey() {
     const c = ui.view?.current, l = c?.live;
-    if (!ui.view) return seatOf() ? 'loading' : ui.game ? 'game' : ui.wheel ? 'wheel.' + ui.wheel.n : 'home';
-    if (ui.menu) return 'menu';
+    if (!ui.view) return seatOf() ? 'loading' : ui.game ? 'game' : ui.wheel ? 'wheel.' + ui.wheel.n : 'home.' + ui.tab;
     if (l?.phase === 'play' && l.playing) return `play.${c.gameId}.${l.n}.${SCREENS[c.gameId].key?.(l, ui.view.me) ?? ''}`;
     if (l) return `${l.phase}.${l.n}`;
-    return c ? 'rest.' + c.played : ui.game ? 'game' : ui.wheel ? 'wheel.' + ui.wheel.n : 'lobby';
+    return c ? 'rest.' + c.played : ui.game ? 'game' : ui.wheel ? 'wheel.' + ui.wheel.n : 'lobby.' + ui.tab;
   }
-  function draw(force) {
+  // The menu lies over the page, so a round goes on underneath and keeps its clock and typed words.
+  function drawMenu() {
+    const was = !over.hidden, now = !!(ui.menu && ui.view);
+    forgetButtons(menu);
+    menu.innerHTML = now ? menuView() : '';
+    over.hidden = !now; main.inert = now; root.classList.toggle('covered', now);
+    if (now && !was) menu.querySelector('[data-act=menu]').focus({ preventScroll: true });
+    if (was && !now) main.querySelector('[data-act=menu]')?.focus({ preventScroll: true });
+  }
+  function draw(force) { drawMain(force); drawMenu(); ui.msg = ''; }
+  function drawMain(force) {
     const key = pageKey(), l = ui.view?.current?.live;
+    if (!key.startsWith('rest.')) ui.rest = '';
     if (!force && key === drawn && key.startsWith('play.')) return patch(l);
     if (play?.stop) play.stop();
     play = null;
@@ -187,16 +258,23 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const fields = new Map([...main.querySelectorAll('input:not([type=file])')].map((i) => [i.id, [i.value, i === document.activeElement, i.selectionStart]]));
     const top = root.scrollTop, same = key === drawn;
     const open = [...main.querySelectorAll('details')].map((d) => d.open);
-    values.clear();
-    main.innerHTML = key === 'loading' ? `<p class="big loading">${ui.offline ? S.offline : S.loading}</p>` : key === 'home' ? homeView() : key === 'menu' ? menuView() : key.startsWith('wheel.') ? wheelView() : key === 'game' ? gameView()
-      : key === 'lobby' ? lobbyView() : l ? liveView() : restView();
+    forgetButtons(main);
+    const game = ui.view?.current?.gameId ?? ui.game;
+    main.style.setProperty('--g', colorOf(game));
+    main.innerHTML = key === 'loading' ? `<p class="big loading">${ui.offline ? S.offline : S.loading}</p>` : key.startsWith('home.') ? homeView() : key.startsWith('wheel.') ? wheelView() : key === 'game' ? gameView()
+      : key.startsWith('lobby.') ? lobbyView() : l ? liveView() : restView();
     if (same) {
       for (const i of main.querySelectorAll('input:not([type=file])')) { const f = fields.get(i.id); if (f) { i.value = f[0]; if (f[1]) { i.focus({ preventScroll: true }); i.setSelectionRange(f[2], f[2]); } } }
       main.querySelectorAll('details').forEach((d, k) => { if (k in open) d.open = open[k]; });
     }
+    const form = main.querySelector('form[data-form=facts]'), draft = form && storage.get('draft');
+    if (draft && draft.code === ui.view.code) for (const i of form.querySelectorAll('input')) i.value ||= draft.text[i.name] ?? '';
     // A redraw inside the same round, or the same page, keeps its place.
     const now = key.startsWith('play.') ? ['play', l.n, l.data.stage, l.data.night, l.data.step].join() : key;
     root.scrollTop = now === spot ? top : 0;
+    if (now !== spot && !still()) main.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
+    if (now !== spot) root.querySelector('.cheer')?.remove();
+    if (now !== spot && key.startsWith('rest.') && main.querySelector('.win')) cheer();
     spot = now;
     drawn = key;
     if (key.startsWith('play.')) {
@@ -205,7 +283,6 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       patch(l);
     } else if (key.startsWith('wheel.')) play = turnWheel();
     else if (key.startsWith('rest.')) SCREENS[ui.view.current.gameId].shown?.(main);
-    ui.msg = '';
   }
   function patch(l) {
     play?.update?.(l);
@@ -214,16 +291,20 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const wrote = main.querySelector('[data-wrote]');
     if (wrote) wrote.textContent = G['that-bia'].wrote(l.data.wrote.length, here().length);
   }
+  let second = 0;
   const clock = setInterval(() => {
     const l = ui.view?.current?.live; if (!l) return;
     const count = main.querySelector('[data-count]'), bar = main.querySelector('.time i'), now = performance.now();
-    if (count) count.textContent = Math.max(1, Math.ceil((l.startsAt - now) / 1000));
-    if (bar) { const left = l.data?.turnEndsIn != null ? l.turnEndsAt - now : 'on' in (l.data ?? {}) ? null : l.endsAt - now; bar.parentNode.hidden = left === null; bar.style.transform = `scaleX(${Math.max(0, Math.min(1, left / (l.data?.turnLength ?? (l.data?.turnEndsIn != null ? 30000 : l.length))))})`; }
+    const left = count && String(Math.max(1, Math.ceil((l.startsAt - now) / 1000)));
+    if (count && count.textContent !== left) { if (isHost() && +left < 4) sound('count'); count.textContent = left; if (!still()) count.animate([{ transform: 'scale(1.7)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,1.4,.5,1)' }); }
+    if (bar) { const left = l.data?.turnEndsIn != null ? l.turnEndsAt - now : 'on' in (l.data ?? {}) ? null : l.endsAt - now; bar.parentNode.hidden = left === null; const part = Math.max(0, Math.min(1, left / (l.data?.turnLength ?? (l.data?.turnEndsIn != null ? 30000 : l.length)))); bar.style.transform = `scaleX(${part})`; bar.classList.toggle('low', part < .25);
+      const sec = left === null ? 0 : Math.ceil(left / 1000);
+      if (sec !== second) { second = sec; if (sec > 0 && sec <= 5 && isHost() && ticks(ui.view.current.gameId, l.data, l.data?.turnLength ?? l.length)) sound('tick'); } }
   }, 100);
 
   function say(text) { toast.textContent = text; toast.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { toast.hidden = true; }, 3500); }
   function complain(e) {
-    const el = main.querySelector('[data-msg]');
+    const el = (ui.menu ? menu : main).querySelector('[data-msg]');
     if (el) { el.textContent = err(e); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); } else say(err(e));
   }
 
@@ -238,16 +319,17 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const w = out.view.wheel;
     if (!w) ui.wheel = null;
     else if (w.n !== ui.wheelSeen) { if (w.ago < 60000) spinHere(w.ids, w.pick, w.n, w.ago); else ui.wheelSeen = w.n; } // an old spin is not replayed
+    cues(ui.view, out.view).forEach(sound);
     ui.view = out.view; ui.version = out.version; ui.offline = false;
     keepAwake();
     draw(); onView?.(ui.view);
   }
-  const forget = () => { storage.set('seat', null); ui.view = ui.version = null; ui.menu = false; ui.game = ui.wheel = null; ui.wheelSeen = 0; drawn = ''; };
+  const forget = () => { storage.set('seat', null); ui.view = ui.version = null; ui.menu = false; ui.game = ui.wheel = null; ui.tab = 'room'; ui.wheelSeen = 0; drawn = ''; };
   async function look() {
     const seat = seatOf();
     if (!seat || asking || stopped) return;
     asking = true;
-    try { const out = await api({ op: 'view', ...seat, since: ui.version }); if (ui.offline) { ui.offline = false; draw(true); } take(out); }
+    try { const out = await api({ op: 'view', ...seat, since: ui.version }); if (ui.offline) { ui.offline = false; draw(!drawn.startsWith('play.')); } take(out); }
     catch (e) {
       if (['no_room', 'no_seat'].includes(e?.code)) { forget(); ui.msg = err(e); draw(true); }
       else if (!ui.offline) { ui.offline = true; if (!drawn.startsWith('play.')) draw(true); }
@@ -275,6 +357,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       if (e?.code === 'too_late' && action.type !== 'input') { look(); return false; }
       if (['no_room', 'no_seat'].includes(e?.code)) { forget(); draw(true); }
       complain(e);
+      if (['guess_wrong', 'clue_word'].includes(e?.code)) sound('wrong');
       if (e?.code === 'too_late') look();
       return false;
     }
@@ -286,7 +369,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     try {
       const out = await api({ ...body, name });
       storage.set('seat', { code: out.view.code, token: out.token });
-      ui.version = null; ui.prefill = ''; ui.touched = false;
+      ui.version = null; ui.tab = 'room'; ui.prefill = ''; ui.touched = false;
       take(out); onNews?.(); plan();
     } catch (e) { complain(e); }
   }
@@ -302,7 +385,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       if (key === 'people') { f.people = clamp(f.people + by); ui.touched = true; } else f.target[f.goal] = clamp(f.target[f.goal] + by);
       draw(true);
     },
-    choose({ key, v }) { if (key === 'who') ui.who = v; else if (key === 'option') ui.option[ui.game] = v; else ui.find[key] = v; draw(true); },
+    choose({ key, v }) { if (key === 'time') v = +v; if (key === 'who') ui.who = v; else if (key === 'option') ui.option[ui.game] = v; else ui.find[key] = v; draw(true); },
     open({ id }) { ui.game = id; ui.wheel = null; draw(true); },
     spin() {
       const ids = fits().map((g) => g.id);
@@ -310,9 +393,13 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       const some = ids.sort(() => Math.random() - .5).slice(0, 12); // no room yet: only this phone sees it
       spinHere(some, Math.floor(Math.random() * some.length), ui.wheelSeen + 1); draw(true);
     },
-    closeWheel() { ui.wheel = null; draw(true); },
+    tab({ v }) { ui.tab = v; draw(true); },
+    rest({ v }) { ui.rest = v; draw(true); },
+    closeWheel() { ui.wheel = null; ui.tab = 'games'; draw(true); },
     back() { ui.game = null; draw(true); },
-    menu() { ui.menu = !ui.menu; draw(true); },
+    qr() { ui.menu = 'qr'; ui.sure = null; drawMenu(); },
+    menu() { ui.menu = !ui.menu; ui.sure = null; drawMenu(); },
+    mute() { storage.set('mute', !storage.get('mute')); drawMenu(); sound('right'); },
     create: () => enter({ op: 'create' }),
     invite() { const url = link(ui.view.code); if (navigator.share) navigator.share({ title: S.app, url }).catch(() => {}); else copy(url); },
     copy: () => copy(ui.view.code),
@@ -324,26 +411,34 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     },
     do: (action) => act(action),
     kick: ({ id }) => act({ type: 'kick', id }), claimHost: () => act({ type: 'claimHost' }), leave: () => act({ type: 'leave' }),
-    endGame: async () => { ui.menu = false; await act({ type: 'endGame' }); },
+    endGame: async () => { ui.menu = false; drawMenu(); await act({ type: 'endGame' }); },
     send: ({ value }) => send(ui.view.current.live.n, value),
   };
+  for (const type of ['pointerdown', 'touchend', 'click', 'keydown']) root.addEventListener(type, wakeSound, { capture: true, passive: true });
   root.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+    const b = e.target.closest('[data-act]');
+    // In Werewolf Night a tap that can be heard would tell who is awake.
+    const secret = ui.view?.current?.live?.phase === 'play' && ui.view.current.gameId === 'ma-soi' && main.contains(e.target);
+    if ((b ?? e.target.closest('button:not([data-pad]):not([data-i]):not([data-n]),summary')) && !secret && !b?.disabled && b?.dataset.act !== 'mute') sound('tap');
+    if (!b || b.disabled) return;
     const { sure: ask, ...data } = values.get(b.dataset.v) ?? {};
-    if (ask && ui.sure !== ask) { ui.sure = ask; clearTimeout(sureTimer); sureTimer = setTimeout(() => { ui.sure = null; if (ui.menu) draw(true); }, 3000); return draw(true); }
+    if (ask && ui.sure !== ask) { ui.sure = ask; clearTimeout(sureTimer); sureTimer = setTimeout(() => { ui.sure = null; drawMenu(); }, 3000); return drawMenu(); }
     ui.sure = null;
     const slow = ['create', 'spin', 'start', 'do', 'send', 'kick', 'leave', 'endGame', 'claimHost'].includes(b.dataset.act);
     if (slow) b.disabled = true;
     await on[b.dataset.act](data);
     if (slow && b.isConnected) b.disabled = false;
   });
+  root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.menu) on.menu(); });
+  root.addEventListener('input', (e) => { const f = e.target.closest('form[data-form=facts]'); if (f) storage.set('draft', { code: ui.view.code, text: Object.fromEntries(new FormData(f)) }); });
+  root.addEventListener('change', (e) => { const key = e.target.dataset?.pick; if (key) on.choose({ key, v: e.target.value }); });
   root.addEventListener('submit', async (e) => {
     e.preventDefault();
     const form = e.target, kind = form.dataset.form, data = Object.fromEntries(new FormData(form));
     if (kind === 'join') return enter({ op: 'join', code: data.code });
     if (kind === 'clue') return send(ui.view.current.live.n, { stage: 'clue', step: ui.view.current.live.data.step, clue: data.clue });
     if (kind === 'prompt') { if (await send(ui.view.current.live.n, { step: ui.view.current.live.data.step, kind: form.dataset.kind, add: data.add })) main.querySelector(`form[data-kind=${form.dataset.kind}] input`)?.focus(); return; }
-    if (kind === 'facts') return send(ui.view.current.live.n, { yes: [data.yes0, data.yes1, data.yes2], no: [data.no0, data.no1] });
+    if (kind === 'facts') { if (await send(ui.view.current.live.n, { yes: [data.yes0, data.yes1, data.yes2], no: [data.no0, data.no1] })) storage.set('draft', null); return; }
     if (kind === 'answer' && data.answer.trim()) { const ok = await send(ui.view.current.live.n, data.answer); if (!ok) form.querySelector('input')?.select(); }
   });
   const seen = () => { if (!document.hidden) look(); };

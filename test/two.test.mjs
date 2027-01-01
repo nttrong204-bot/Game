@@ -9,6 +9,7 @@ import { COLORS } from '../data/colors.js';
 import { NUMBERS } from '../data/numbers.js';
 import { PAIRS } from '../data/pairs.js';
 import { PROMPTS } from '../data/prompts.js';
+import { TALK } from '../data/talk-cards.js';
 import { SPY_WORDS } from '../data/spy-words.js';
 
 async function table(n = 2) {
@@ -26,7 +27,7 @@ const places = (v) => v.current.last.rows.map((r) => [r.id, r.place]);
 test('every game starts and ends with two people', async () => {
   for (const [id, game] of Object.entries(GAMES)) {
     assert.equal(game.min, 2, id);
-    if (['ma-soi', 'doan-chu', 'gian-diep', 'that-thach'].includes(id)) continue; // below
+    if (['ma-soi', 'doan-chu', 'gian-diep', 'that-thach', 'tam-su'].includes(id)) continue; // below
     const t = await table();
     await t.start(id);
     assert.ok((await t.see(0)).current.live.data, id);
@@ -352,16 +353,16 @@ test('Guessing: same question for all, answer hidden, faster is worth more, five
     await assert.rejects(t.send(1, { k, c: right }), { code: 'too_late' });
     t.time.now += 4000; await t.send(0, { k, c: right });
     assert.equal((await seen(2)).answered, 2);
-    if (k) await t.send(2, { k, c: (right + 1) % 4 }); else t.time.now += 10000; // once nobody hurries the clock
+    if (k) await t.send(2, { k, c: (right + 1) % 4 }); else t.time.now += 5000; // once nobody hurries the clock
     const s = await seen(2);
     assert.equal(s.right, right); assert.ok(s.show);
-    assert.equal(s.picks[t.ids[1]].got, 967); assert.equal(s.picks[t.ids[0]].got, 833);
+    assert.equal(s.picks[t.ids[1]].got, 950); assert.equal(s.picks[t.ids[0]].got, 750);
     await assert.rejects(t.send(2, { k, c: right }), { code: 'too_late' });
-    t.time.now += 6000;
+    t.time.now += 4000;
   }
   const last = (await t.see(0)).current.last;
   assert.deepEqual(last.rows.map((r) => r.id), [t.ids[1], t.ids[0], t.ids[2]]);
-  assert.equal(last.shown.total[t.ids[1]], 5 * 967); assert.equal(last.shown.hits[t.ids[2]], 0); assert.equal(last.shown.list.length, 5);
+  assert.equal(last.shown.total[t.ids[1]], 5 * 950); assert.equal(last.shown.hits[t.ids[2]], 0); assert.equal(last.shown.list.length, 5);
 });
 
 test('Guessing: phones asleep for the whole round still get a result, mix takes one of each main theme', async () => {
@@ -406,4 +407,34 @@ test('Bắt Sóng with two people, and when a clue is missing', async () => {
   await t.see(0);
   await t.send(1, { stage: 'guess', pos: 50 });
   assert.deepEqual(places(await t.see(0)), [[t.ids[0], 1], [t.ids[1], 2]]);
+});
+
+test('Deep Talk: one card each in turn, swaps, the host moves on, and no ranking anywhere', async () => {
+  const t = await table(3);
+  await t.go(0, { type: 'startGame', id: 'tam-su', step: 0, who: 'last', penalty: 'x', goal: 'points', target: 1 });
+  t.time.now += 4000;
+  for (let k = 0; k < 3; k++) {
+    let d = (await t.see(0)).current.live.data; const i = t.ids.indexOf(d.who), other = (i + 1) % 3, guest = [1, 2].find((x) => x !== i);
+    assert.equal(d.level, 'light'); assert.equal(d.card, null);
+    await assert.rejects(t.send(other, { step: d.step, draw: true }), { code: 'bad_action' });
+    await t.send(i, { step: d.step, draw: true });
+    d = (await t.see(other)).current.live.data; assert.ok(TALK.light.includes(d.card));
+    for (let s = 0; s < 2; s++) { const old = d.card; await t.send(i, { step: d.step, swap: true }); d = (await t.see(0)).current.live.data; assert.notEqual(d.card, old); }
+    await assert.rejects(t.send(i, { step: d.step, swap: true }), { code: 'bad_action' });
+    await assert.rejects(t.send(guest, { step: d.step, next: true }), { code: 'bad_action' });
+    await t.send(k === 1 ? 0 : i, { step: d.step, next: true });
+  }
+  let v = await t.see(0);
+  assert.equal(v.current.last.shown.log.length, 3); assert.equal(new Set(v.current.last.shown.log.map((l) => l.id)).size, 3);
+  assert.equal(v.current.who, 'none'); assert.ok(v.current.last.rows.every((r) => !r.points && !r.penalty));
+  assert.equal(v.night.rounds, 0);
+  await t.go(0, { type: 'nextRound', step: 1 }); t.time.now += 4000;
+  assert.equal((await t.see(0)).current.live.data.level, 'close');
+  t.time.now += 60000; // nobody draws: a card comes by itself
+  assert.equal((await t.see(0)).current.live.data.stage, 'talk');
+  await t.go(0, { type: 'endGame', step: 2 });
+  v = await t.see(0);
+  assert.deepEqual(v.history.map((x) => [x.gameId, x.rounds, x.winners]), [['tam-su', 1, []]]);
+  for (const list of Object.values(TALK)) { assert.ok(list.length >= 30); assert.ok(list.every((q) => q.length <= 110)); }
+  const all = Object.values(TALK).flat(); assert.equal(new Set(all).size, all.length);
 });
