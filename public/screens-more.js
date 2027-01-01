@@ -67,7 +67,7 @@ function reporter(live, send) {
 const khacMau = {
   quiet: true,
   html: () => '<p class="big" data-score></p><div class="tiles" data-tiles></div>',
-  start({ el, live, send }) {
+  start({ el, live, send, h }) {
     const box = el.querySelector('[data-tiles]'), T = G['khac-mau'], out = reporter(live, send), t0 = performance.now();
     let at = live.mine?.score ?? 0, locked = 0;
     const draw = () => {
@@ -81,8 +81,8 @@ const khacMau = {
     box.onpointerdown = (e) => {
       const b = e.target.closest('button'), now = performance.now();
       if (!b || now < locked || now > t0 + live.endsIn) return;
-      if (+b.dataset.i === live.data.boards[at].odd) { at += 1; out.put({ score: at, ms: now - t0 }); draw(); }
-      else { locked = now + 1000; box.classList.add('locked'); setTimeout(() => box.classList.remove('locked'), 1000); }
+      if (+b.dataset.i === live.data.boards[at].odd) { at += 1; h.sound('step'); out.put({ score: at, ms: now - t0 }); draw(); }
+      else { h.sound('wrong'); locked = now + 1000; box.classList.add('locked'); setTimeout(() => box.classList.remove('locked'), 1000); }
     };
     draw();
     return out;
@@ -112,7 +112,7 @@ const nhoDay = {
     };
     el.querySelector('.lights').onpointerdown = (e) => {
       const b = e.target.closest('button'); if (!b || step < 0) return;
-      const i = +b.dataset.i; flash(i, 160);
+      const i = +b.dataset.i; flash(i, 160); h.sound(i !== seq[step] ? 'wrong' : step + 1 === len ? 'right' : 'tap');
       if (i !== seq[step]) {
         lives -= 1; step = -1;
         if (!lives) { out.put({ score: best, ms, over: true }, true); return text(T.score(best), h.S.waitOthers); }
@@ -141,7 +141,7 @@ const tapSo = {
     const t0 = h.begun('tap'); let next = 1;
     const tap = (b, e) => {
       if (!b || +b.dataset.n !== next) return;
-      b.classList.add('gone'); next += 1;
+      b.classList.add('gone'); next += 1; h.sound('step');
       if (next > 20) send({ ms: e.timeStamp - t0 }); else el.querySelector('[data-next]').textContent = G['tap-so'].next(next);
     };
     box.onpointerdown = (e) => tap(e.target.closest('button'), e);

@@ -92,7 +92,7 @@ const FLY = { w: 360, h: 480, x: 90, gap: 150, every: 190, speed: 135, g: 1150, 
 const coBay = {
   quiet: true, // everyone plays to the end, so no count of who is done
   html: () => `<div class="sky"><canvas width="${FLY.w}" height="${FLY.h}" tabindex="0" aria-label="${G['co-bay'].tap}"></canvas></div>`,
-  start({ el, live, send }) {
+  start({ el, live, send, h }) {
     const cv = el.querySelector('canvas'), c = cv.getContext('2d'), { gaps } = live.data;
     const over = performance.now() + live.endsIn;
     const gapY = (i) => 90 + (gaps[i % gaps.length] / 1000) * (FLY.h - 180 - 60) + 30;
@@ -108,7 +108,7 @@ const coBay = {
       e?.preventDefault();
       if (performance.now() > over) return;
       if (alive === 'down') { if (performance.now() - fell < 350) return; reset(); }
-      alive = 'fly'; v = FLY.flap; wing = 1;
+      alive = 'fly'; v = FLY.flap; wing = 1; h.sound('flap');
     };
     let fell = 0;
     // Fixed steps, so the flight is the same on a slow and a fast phone.
@@ -122,7 +122,7 @@ const coBay = {
         const px = poleX(i);
         if (Math.abs(px - FLY.x) < FLY.pole / 2 + FLY.r - 3 && Math.abs(y - gapY(i)) > FLY.gap / 2 - FLY.r + 3) hit = true;
       }
-      if (hit) { alive = 'down'; fell = performance.now(); report(); }
+      if (hit) { alive = 'down'; fell = performance.now(); h.sound('fall'); report(); }
     };
     const draw = () => {
       const sky = c.createLinearGradient(0, 0, 0, FLY.h); sky.addColorStop(0, '#6fc3f7'); sky.addColorStop(1, '#fff1c9');
@@ -225,11 +225,11 @@ const veDoan = {
 const phanXa = {
   html: (live, h) => (live.mine ? `<p class="big">${live.mine.early ? G['phan-xa'].early : h.S.sec(live.mine.ms)}</p>` : `<button type="button" class="pad" data-pad>${G['phan-xa'].wait}</button>`),
   key: (live) => !!live.mine,
-  start({ el, live, send }) {
+  start({ el, live, send, h }) {
     const pad = el.querySelector('[data-pad]'); if (!pad) return;
     let green = null, sent = false;
     const t = setTimeout(() => { pad.classList.add('on'); pad.textContent = G['phan-xa'].now; requestAnimationFrame((n) => { green = n; }); }, live.data.wait);
-    const tap = (e) => { e.preventDefault(); if (sent) return; sent = true; clearTimeout(t); const ms = e.timeStamp - green; send(green === null ? { early: true } : { ms: Math.max(0, ms) }); };
+    const tap = (e) => { e.preventDefault(); if (sent) return; sent = true; clearTimeout(t); h.sound(green === null ? 'wrong' : 'step'); const ms = e.timeStamp - green; send(green === null ? { early: true } : { ms: Math.max(0, ms) }); };
     pad.addEventListener('pointerdown', tap); pad.addEventListener('keydown', (e) => { if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')) tap(e); });
     return { stop: () => clearTimeout(t) };
   },
@@ -247,7 +247,7 @@ const dungGiay = {
     const pad = el.querySelector('[data-pad]'); if (!pad) return;
     const run = el.querySelector('[data-run]'), t0 = h.begun('stop'); let sent = false;
     const t = setInterval(() => { const s = (performance.now() - t0) / 1000; run.textContent = s < 2 ? s.toFixed(1).replace('.', ',') : '?'; }, 50);
-    const tap = (e) => { e.preventDefault(); if (sent) return; sent = true; send({ ms: Math.min(16000, e.timeStamp - t0) }); };
+    const tap = (e) => { e.preventDefault(); if (sent) return; sent = true; h.sound('step'); send({ ms: Math.min(16000, e.timeStamp - t0) }); };
     pad.addEventListener('pointerdown', tap); pad.addEventListener('keydown', (e) => { if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')) tap(e); });
     return { stop: () => clearInterval(t) };
   },

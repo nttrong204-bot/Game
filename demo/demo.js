@@ -28,7 +28,7 @@ const code = host.view.code;
 phones[0].storage.set('seat', { code, token: host.token });
 for (const p of phones.slice(1)) p.storage.set('seat', { code, token: (await api({ op: 'join', code, name: p.name })).token });
 const everyone = () => phones.forEach((p) => p.app?.look());
-for (const p of phones) p.app = mount(p.el, { api, storage: p.storage, onNews: () => setTimeout(everyone, 30) });
+for (const p of phones) p.app = mount(p.el, { api, storage: p.storage, onNews: () => setTimeout(everyone, 30), audible: () => p.el.classList.contains('on') });
 
 // --- the others play by themselves, with rough but legal moves ---
 const FACTS = {

@@ -4,7 +4,7 @@ export const S = {
   tagline: 'Trò nhỏ trên điện thoại cho cả nhóm. Mỗi ván một phút, xong là biết ai nhất ai bét.',
   yourName: 'Tên của bạn', create: 'Tạo phòng mới', code: 'Mã phòng', join: 'Vào phòng', or: 'Đã có mã phòng',
   room: 'Phòng', invite: 'Gửi link mời', copyCode: 'Chép mã phòng', copied: 'Đã chép', copyFail: (t) => `Gửi bạn bè: ${t}`,
-  inRoom: (n) => `${n} người trong phòng`, you: 'bạn', host: 'chủ phòng', away: 'tắt máy', waitHost: 'Chủ phòng sẽ chọn trò và bắt đầu.',
+  inRoom: (n) => `${n} người trong phòng`, you: 'bạn', host: 'chủ phòng', away: 'tắt máy', sound: (on) => `Âm thanh: ${on ? 'bật' : 'tắt'}`, waitHost: 'Chủ phòng sẽ chọn trò và bắt đầu.',
   findTitle: 'Tìm trò hợp nhóm', people: 'Số người', type: 'Kiểu chơi', time: 'Mỗi ván tối đa', any: 'Tất cả', anyTime: 'Bao lâu cũng được',
   types: { solo: 'Cá nhân', team: 'Chia đội', hosted: 'Board game' },
   typeHint: { solo: 'Mỗi người tự đấu với tất cả.', team: 'Hai hoặc ba đội đấu với nhau.', hosted: 'Cả nhóm chơi chung, ứng dụng làm quản trò.' },

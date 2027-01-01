@@ -4,6 +4,7 @@ import { CATALOG } from './catalog.js';
 import { SCREENS } from './screens.js';
 import { critter, flag, tintOf, TEAM_TINT, COUNT } from './critters.js';
 import { gameIcon, colorOf, icon } from './icons.js';
+import { play as playSound, wake as wakeSound, cues, ticks } from './sound.js';
 import confetti from './vendor/confetti.js';
 
 const SPIN_MS = 4500; // as in lib/room.js
@@ -11,7 +12,7 @@ const TIMES = [15, 30, 60, 90, 0];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 let mounts = 0;
 
-export function mount(root, { api, storage, link = () => null, code: startCode = '', onNews, onView }) {
+export function mount(root, { api, storage, link = () => null, code: startCode = '', onNews, onView, audible = () => true }) {
   const uid = 'm' + ++mounts;
   const seatOf = () => storage.get('seat') ?? null; // { code, token }
   const ui = {
@@ -25,6 +26,8 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   root.innerHTML = '<div class="over" hidden><div class="menu" role="dialog" aria-modal="true" aria-label="' + S.menu + '"></div></div><main></main><p class="toast" role="status" hidden></p>';
   const [over, main, toast] = root.children, menu = over.firstChild;
 
+  const sound = (name) => { if (!storage.get('mute') && audible()) playSound(name); };
+
   // --- helpers for markup ---
   const values = new Map(); let nextValue = 0;
   const forgetButtons = (area) => area.querySelectorAll('[data-v]').forEach((b) => values.delete(b.dataset.v));
@@ -36,7 +39,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     },
     // A team of one goes by its member's name. Players the app adds itself are b1, b2, ...
     name: (id) => { const one = alone(id); return one ? h.name(one) : S.team[id] ?? S.bot[id] ?? ui.view?.players.find((p) => p.id === id)?.name ?? ''; },
-    face: (id) => face(id),
+    face: (id) => face(id), sound,
     // When this phone first showed this round, so that loading the page again does not restart its clock.
     begun(what) {
       const v = ui.view, key = [v.code, v.step, v.current.live.n, what].join('.'), old = storage.get('begun');
@@ -125,14 +128,17 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   }
   function turnWheel() {
     const { ids, pick, start } = ui.wheel, disc = main.querySelector('[data-disc]'), gone = performance.now() - start;
-    const end = 360 * 6 - (pick * 360) / ids.length, quiet = still();
+    const end = 360 * 6 - (pick * 360) / ids.length, quiet = still(), loud = !ui.view || isHost();
     disc.style.transform = `rotate(${end}deg)`;
-    const finish = () => { main.querySelector('[data-head]').textContent = S.landed; main.querySelector('[data-result]').hidden = false; };
+    const finish = () => { if (loud) sound('right'); main.querySelector('[data-head]').textContent = S.landed; main.querySelector('[data-result]').hidden = false; };
     if (gone >= SPIN_MS || quiet) { finish(); return {}; }
     const a = disc.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${end}deg)` }], { duration: SPIN_MS, easing: 'cubic-bezier(.12,.7,.1,1)' });
     a.currentTime = gone;
-    const t = setTimeout(finish, SPIN_MS - gone);
-    return { stop: () => clearTimeout(t) };
+    // A click for every slice that passes the pointer.
+    let slice = 0;
+    const turn = setInterval(() => { const m = new DOMMatrix(getComputedStyle(disc).transform), k = Math.round((Math.atan2(m.b, m.a) * ids.length) / (2 * Math.PI)); if (k !== slice) { slice = k; if (loud) sound('spin'); } }, 50);
+    const t = setTimeout(() => { clearInterval(turn); finish(); }, SPIN_MS - gone);
+    return { stop() { clearTimeout(t); clearInterval(turn); } };
   }
   function spinHere(ids, pick, n, ago = 0) { ui.wheel = { ids, pick, n, start: performance.now() - ago }; ui.wheelSeen = n; ui.game = null; }
 
@@ -198,6 +204,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     return `<header class="bar"><b class="code">${v.code}</b><span>${S.menu}</span>${h.btn('menu', S.close, 'plain')}</header><section class="panel"><h2>${S.inRoom(here().length)}</h2>
       <ul class="people">${here().map((p) => `<li${p.away ? ' class="away"' : ''}>${face(p.id)}<strong>${esc(p.name)}</strong><small>${tags(p)}</small>${isHost() && p.id !== v.me ? sure('kick', S.kick, { id: p.id }) : ''}</li>`).join('')}</ul>${msg()}
       ${link(v.code) ? h.btn('invite', S.invite, 'dark wide') : h.btn('copy', S.copyCode, 'dark wide')}
+      ${h.btn('mute', S.sound(!storage.get('mute')), 'plain')}
       ${isHost() ? (v.current ? sure('endGame', S.stop) : '') : `${sure('claimHost', S.claim)}<p class="hint">${S.claimHint}</p>`}${sure('leave', S.leave)}</section>`;
   }
 
@@ -271,12 +278,15 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const wrote = main.querySelector('[data-wrote]');
     if (wrote) wrote.textContent = G['that-bia'].wrote(l.data.wrote.length, here().length);
   }
+  let second = 0;
   const clock = setInterval(() => {
     const l = ui.view?.current?.live; if (!l) return;
     const count = main.querySelector('[data-count]'), bar = main.querySelector('.time i'), now = performance.now();
     const left = count && String(Math.max(1, Math.ceil((l.startsAt - now) / 1000)));
-    if (count && count.textContent !== left) { count.textContent = left; if (!still()) count.animate([{ transform: 'scale(1.7)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,1.4,.5,1)' }); }
-    if (bar) { const left = l.data?.turnEndsIn != null ? l.turnEndsAt - now : 'on' in (l.data ?? {}) ? null : l.endsAt - now; bar.parentNode.hidden = left === null; const part = Math.max(0, Math.min(1, left / (l.data?.turnLength ?? (l.data?.turnEndsIn != null ? 30000 : l.length)))); bar.style.transform = `scaleX(${part})`; bar.classList.toggle('low', part < .25); }
+    if (count && count.textContent !== left) { if (isHost() && +left < 4) sound('count'); count.textContent = left; if (!still()) count.animate([{ transform: 'scale(1.7)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,1.4,.5,1)' }); }
+    if (bar) { const left = l.data?.turnEndsIn != null ? l.turnEndsAt - now : 'on' in (l.data ?? {}) ? null : l.endsAt - now; bar.parentNode.hidden = left === null; const part = Math.max(0, Math.min(1, left / (l.data?.turnLength ?? (l.data?.turnEndsIn != null ? 30000 : l.length)))); bar.style.transform = `scaleX(${part})`; bar.classList.toggle('low', part < .25);
+      const sec = left === null ? 0 : Math.ceil(left / 1000);
+      if (sec !== second) { second = sec; if (sec > 0 && sec <= 5 && isHost() && ticks(ui.view.current.gameId, l.data, l.data?.turnLength ?? l.length)) sound('tick'); } }
   }, 100);
 
   function say(text) { toast.textContent = text; toast.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { toast.hidden = true; }, 3500); }
@@ -296,6 +306,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const w = out.view.wheel;
     if (!w) ui.wheel = null;
     else if (w.n !== ui.wheelSeen) { if (w.ago < 60000) spinHere(w.ids, w.pick, w.n, w.ago); else ui.wheelSeen = w.n; } // an old spin is not replayed
+    cues(ui.view, out.view).forEach(sound);
     ui.view = out.view; ui.version = out.version; ui.offline = false;
     keepAwake();
     draw(); onView?.(ui.view);
@@ -333,6 +344,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       if (e?.code === 'too_late' && action.type !== 'input') { look(); return false; }
       if (['no_room', 'no_seat'].includes(e?.code)) { forget(); draw(true); }
       complain(e);
+      if (['guess_wrong', 'clue_word'].includes(e?.code)) sound('wrong');
       if (e?.code === 'too_late') look();
       return false;
     }
@@ -373,6 +385,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     closeWheel() { ui.wheel = null; ui.tab = 'games'; draw(true); },
     back() { ui.game = null; draw(true); },
     menu() { ui.menu = !ui.menu; ui.sure = null; drawMenu(); },
+    mute() { storage.set('mute', !storage.get('mute')); drawMenu(); sound('right'); },
     create: () => enter({ op: 'create' }),
     invite() { const url = link(ui.view.code); if (navigator.share) navigator.share({ title: S.app, url }).catch(() => {}); else copy(url); },
     copy: () => copy(ui.view.code),
@@ -387,8 +400,13 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     endGame: async () => { ui.menu = false; drawMenu(); await act({ type: 'endGame' }); },
     send: ({ value }) => send(ui.view.current.live.n, value),
   };
+  for (const type of ['pointerdown', 'touchend', 'click', 'keydown']) root.addEventListener(type, wakeSound, { capture: true, passive: true });
   root.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+    const b = e.target.closest('[data-act]');
+    // In Werewolf Night a tap that can be heard would tell who is awake.
+    const secret = ui.view?.current?.live?.phase === 'play' && ui.view.current.gameId === 'ma-soi' && main.contains(e.target);
+    if ((b ?? e.target.closest('button:not([data-pad]):not([data-i]):not([data-n]),summary')) && !secret && !b?.disabled && b?.dataset.act !== 'mute') sound('tap');
+    if (!b || b.disabled) return;
     const { sure: ask, ...data } = values.get(b.dataset.v) ?? {};
     if (ask && ui.sure !== ask) { ui.sure = ask; clearTimeout(sureTimer); sureTimer = setTimeout(() => { ui.sure = null; drawMenu(); }, 3000); return drawMenu(); }
     ui.sure = null;
