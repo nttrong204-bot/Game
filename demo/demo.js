@@ -75,7 +75,7 @@ async function robot(p) {
   if (p.busy === key) return; p.busy = key;
   const send = (value) => (auto.checked ? api({ op: 'act', ...seat, action: { type: 'input', n: live.n, value } }) : Promise.reject());
   const secret = (await store.get(code)).state.current?.live?.data ?? {};
-  if (c.gameId === 'nhin-hinh') later(rand(9000, 26000), () => send(secret.answer));
+  if (c.gameId === 'nhin-hinh') later(rand(7000, 18000), () => send(secret.answer));
   if (c.gameId === 'phan-xa') later(d.wait + rand(260, 650), () => send({ ms: rand(240, 600) }));
   if (c.gameId === 'dung-giay') later(d.target, () => send({ ms: d.target + rand(-900, 900) }));
   if (c.gameId === 'so-doc-nhat') later(rand(1500, 6000), () => send(1 + Math.floor(Math.random() * d.top)));
@@ -90,7 +90,7 @@ async function robot(p) {
     if (d.word) { let t = 800; const known = DRAWINGS[word] ?? DRAWINGS['ngôi nhà']; for (const line of known) { later(t, () => send({ lines: [line] })); t += rand(700, 1500); } if (d.stage) later(t + 500, () => send({ ready: true })); }
     else later(rand(12000, 24000), () => send(word));
   }
-  if (c.gameId === 'guessing' && !d.show && d.my == null) { const right = d.choices.indexOf(secret.list[d.k].right); later(rand(2500, 10000), () => send({ k: d.k, c: Math.random() < .65 ? right : Math.floor(Math.random() * 4) })); }
+  if (c.gameId === 'guessing' && !d.show && d.my == null) { const right = d.choices.indexOf(secret.list[d.k].right); later(rand(2000, 7500), () => send({ k: d.k, c: Math.random() < .65 ? right : Math.floor(Math.random() * 4) })); }
   if (c.gameId === 'bat-song') {
     if (d.stage === 'clue' && d.pair && !d.clue) { const [a, b] = d.pair, t = d.target; later(rand(4000, 8000), () => send({ stage: 'clue', clue: t < 15 ? `cực ${a}` : t < 40 ? `hơi ${a}` : t <= 60 ? 'lưng chừng ở giữa' : t <= 85 ? `hơi ${b}` : `cực ${b}` })); }
     if (d.stage === 'guess' && !live.mine) { const goal = secret.sheets?.[d.giver]?.target; later(rand(4000, 14000), () => send({ stage: 'guess', pos: Math.max(0, Math.min(100, Math.round(goal + rand(-22, 22)))) })); }
@@ -99,7 +99,7 @@ async function robot(p) {
   if (c.gameId === 'khac-mau') later(rand(18000, 24000), () => send({ score: Math.floor(rand(5, 14)), ms: Math.round(rand(12000, 17000)) }));
   if (c.gameId === 'nho-day') later(rand(15000, 40000), () => send({ score: Math.floor(rand(3, 9)), ms: Math.round(rand(9000, 15000)), over: true }));
   if (c.gameId === 'tap-so') { const ms = rand(16000, 32000); later(ms, () => send({ ms })); }
-  if (c.gameId === 'gan-nhat') later(rand(5000, 15000), () => send(String(Math.max(1, Math.round(secret.answer * rand(.6, 1.5))))));
+  if (c.gameId === 'gan-nhat') later(rand(5000, 11000), () => send(String(Math.max(1, Math.round(secret.answer * rand(.6, 1.5))))));
   if (c.gameId === 'doc-vi') { const i = d.pairs.findIndex((_, k) => d.picks[k] == null); p.busy = ''; if (i >= 0 && !p.wait) { p.wait = true; setTimeout(() => { p.wait = false; }, 1500); later(rand(700, 1300), () => send({ stage: d.stage, i, v: Math.round(Math.random()) })); } }
   if (c.gameId === 'that-thach') {
     const put = (more) => send({ step: d.step, ...more });

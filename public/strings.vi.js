@@ -117,7 +117,7 @@ export const G = {
   },
   guessing: {
     name: 'Guessing', line: 'Cùng một câu hỏi, 4 đáp án. Đúng và nhanh thì nhiều điểm.',
-    rules: ['Chủ phòng chọn chủ đề. Mỗi ván có 5 câu, mọi máy hiện cùng một câu.', 'Có 15 giây để chọn một trong 4 đáp án. Chọn rồi thì không đổi được.', 'Đúng được từ 500 tới 1000 điểm, càng nhanh càng nhiều. Sai được 0 điểm.', 'Sau mỗi câu, mọi máy hiện đáp án đúng và bảng điểm. Ai nhiều điểm nhất sau 5 câu về nhất.'],
+    rules: ['Chủ phòng chọn chủ đề. Mỗi ván có 5 câu, mọi máy hiện cùng một câu.', 'Có 10 giây để chọn một trong 4 đáp án. Chọn rồi thì không đổi được.', 'Đúng được từ 500 tới 1000 điểm, càng nhanh càng nhiều. Sai được 0 điểm.', 'Sau mỗi câu, mọi máy hiện đáp án đúng và bảng điểm. Ai nhiều điểm nhất sau 5 câu về nhất.'],
     option: 'Chủ đề', options: { mix: 'Trộn 5 chủ đề chính', artist: 'Nghệ sĩ Việt Nam', song: 'Bài hát Việt hot 2026', dish: 'Đặc sản vùng miền', film: 'Phim nổi tiếng', game: 'Game nổi tiếng', animal: 'Động vật', food: 'Đồ ăn', thing: 'Đồ vật', vehicle: 'Xe cộ, máy bay, tàu', vietnam: 'Địa danh Việt Nam', world: 'Địa danh thế giới' },
     count: (k, n) => `Câu ${k}/${n}`, photo: 'Ảnh của câu hỏi', locked: 'Đã chốt. Chờ mọi người.', answered: (a, b) => `${a}/${b} người đã trả lời`,
     right: (n) => `Đúng! +${n}`, wrong: 'Sai rồi', slow: 'Hết giờ', answer: 'Đáp án', points: (n) => `${n} điểm`, hits: (n, of) => `đúng ${n}/${of} câu`, list: 'Đáp án 5 câu', credit: (by, lic) => `Ảnh: ${by}, ${lic}`,

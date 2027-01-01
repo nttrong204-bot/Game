@@ -352,16 +352,16 @@ test('Guessing: same question for all, answer hidden, faster is worth more, five
     await assert.rejects(t.send(1, { k, c: right }), { code: 'too_late' });
     t.time.now += 4000; await t.send(0, { k, c: right });
     assert.equal((await seen(2)).answered, 2);
-    if (k) await t.send(2, { k, c: (right + 1) % 4 }); else t.time.now += 10000; // once nobody hurries the clock
+    if (k) await t.send(2, { k, c: (right + 1) % 4 }); else t.time.now += 5000; // once nobody hurries the clock
     const s = await seen(2);
     assert.equal(s.right, right); assert.ok(s.show);
-    assert.equal(s.picks[t.ids[1]].got, 967); assert.equal(s.picks[t.ids[0]].got, 833);
+    assert.equal(s.picks[t.ids[1]].got, 950); assert.equal(s.picks[t.ids[0]].got, 750);
     await assert.rejects(t.send(2, { k, c: right }), { code: 'too_late' });
-    t.time.now += 6000;
+    t.time.now += 4000;
   }
   const last = (await t.see(0)).current.last;
   assert.deepEqual(last.rows.map((r) => r.id), [t.ids[1], t.ids[0], t.ids[2]]);
-  assert.equal(last.shown.total[t.ids[1]], 5 * 967); assert.equal(last.shown.hits[t.ids[2]], 0); assert.equal(last.shown.list.length, 5);
+  assert.equal(last.shown.total[t.ids[1]], 5 * 950); assert.equal(last.shown.hits[t.ids[2]], 0); assert.equal(last.shown.list.length, 5);
 });
 
 test('Guessing: phones asleep for the whole round still get a result, mix takes one of each main theme', async () => {
