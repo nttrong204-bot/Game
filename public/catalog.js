@@ -9,7 +9,7 @@ export const CATALOG = [
   { id: 'color-hunt', type: 'solo', min: 2, max: 12, time: 60 },
   { id: 'nhin-hinh', type: 'solo', min: 2, max: 12, time: 25 },
   { id: 'doan-chu', type: 'team', min: 2, max: 12, time: 70 },
-  { id: 'that-bia', type: 'team', min: 2, max: 12, time: 90 },
+  { id: 'that-bia', type: 'team', min: 2, max: 12, time: 330 },
   { id: 've-doan', type: 'team', min: 2, max: 12, time: 60 },
   { id: 'co-bay', type: 'solo', min: 2, max: 12, time: 30 },
   { id: 'doc-vi', type: 'solo', min: 2, max: 12, time: 90 },

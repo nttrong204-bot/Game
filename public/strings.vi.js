@@ -26,7 +26,7 @@ export const S = {
   result: (n) => `Kết quả ván ${n}`, board: 'Bảng xếp hạng', night: 'Tổng kết cả buổi', points: (n) => `${n} điểm`, plus: (n) => `+${n}`,
   how: 'Mỗi ván, bạn được một điểm cho mỗi người (hoặc đội) về sau bạn.', goalRounds: (a, b) => `${a} trên ${b} ván`, goalPoints: (b) => `Ai đạt ${b} điểm trước thì thắng`,
   played: 'Trò đã chơi', wins: (names, n) => `${names} nhất sau ${n} ván`,
-  menu: 'Phòng này', close: 'Đóng', kick: 'Mời ra', claim: 'Nhận làm chủ phòng', claimHint: 'Dùng khi chủ phòng mất mạng hoặc hết pin.', stop: 'Dừng trò này', leave: 'Rời phòng', confirm: 'Bấm lần nữa để chắc chắn',
+  menu: 'Phòng này', close: 'Đóng', kick: 'Mời ra', claim: 'Nhận làm chủ phòng', claimHint: 'Dùng khi chủ phòng mất mạng hoặc hết pin.', stop: 'Dừng trò này', stopText: 'Cả phòng thoát ra và quay lại danh sách trò chơi. Ván đang chơi dở không tính.', exit: 'Thoát', exitTitle: 'Bạn muốn thoát kiểu nào?', stay: 'Chơi tiếp', sitOut: 'Nghỉ trò này', sitOutText: 'Bạn ở lại phòng, mọi người chơi tiếp không cần chờ bạn. Vào lại lúc nào cũng được.', leaveText: 'Bạn ra khỏi phòng, mọi người vẫn chơi tiếp.', sitIn: 'Vào chơi lại', youOut: 'Bạn đang nghỉ trò này.', out: 'đang nghỉ', noChampion: 'Cả nhóm hòa nhau', leave: 'Rời phòng', confirm: 'Bấm lần nữa để chắc chắn',
   offline: 'Mất kết nối, đang thử lại…', loading: 'Đang vào phòng…', send: 'Gửi', noAnswer: 'chưa trả lời', sec: (ms) => `${(ms / 1000).toFixed(2).replace('.', ',')} giây`,
   errors: {
     no_room: 'Không tìm thấy phòng này. Kiểm tra lại mã.', name: 'Nhập tên của bạn đã.', name_taken: 'Tên này có người dùng rồi. Nếu là bạn, tắt máy cũ rồi thử lại sau một phút.', full: 'Phòng đã đủ 12 người.',
@@ -42,18 +42,18 @@ export const S = {
 export const G = {
   'nhin-hinh': {
     name: 'Emoji Quiz', line: 'Ghép các hình thành một từ hoặc câu quen thuộc.',
-    rules: ['Mọi máy hiện cùng một câu đố bằng hình.', 'Gõ đáp án, không cần dấu. Đoán sai được đoán lại.', 'Ai đúng nhanh nhất về nhất. Hết giờ chưa đoán được thì về bét.'],
+    rules: ['Mọi máy hiện cùng một câu đố bằng hình. Các ô trống cho biết mỗi tiếng có mấy chữ cái.', 'Có 25 giây. Gõ đáp án, không cần dấu. Đoán sai được đoán lại.', 'Ai đúng nhanh nhất về nhất. Hết giờ chưa đoán được thì về bét.'],
     ask: 'Đây là chữ gì?', answer: 'Đáp án', right: 'Đúng rồi!',
   },
   'doan-chu': {
     name: 'Word Rush', line: 'Cả đội gợi ý, một người đoán, càng nhiều càng tốt.',
-    rules: ['Từng đội chơi 30 giây. Máy của người đoán giấu từ, các máy khác đều thấy.', 'Đồng đội gợi ý bằng lời, không được nói từ đó.', 'Đoán đúng thì đồng đội bấm Đúng. Khó quá thì bấm Bỏ qua.', 'Đội đoán đúng nhiều từ hơn thắng ván. Ván sau đổi người đoán.', 'Chơi 2 hoặc 3 người: lần lượt từng người đoán, những người còn lại gợi ý.'],
+    rules: ['Từng đội chơi 30 giây. Máy của người đoán giấu từ, các máy khác đều thấy.', 'Đồng đội gợi ý bằng lời, không được nói từ đó.', 'Đoán đúng thì đồng đội bấm Đúng. Khó quá thì bấm Bỏ qua, không bị trừ điểm.', 'Đội đoán đúng nhiều từ hơn thắng ván. Ván sau đổi người đoán.', 'Chơi 2 hoặc 3 người: lần lượt từng người đoán, những người còn lại gợi ý.'],
     youGuess: 'Bạn là người đoán', guesser: (n) => `${n} là người đoán`, go: 'Bắt đầu 30 giây', wait: 'Chờ người đoán bấm bắt đầu. Quá 45 giây thì máy tự chạy.', listen: 'Nghe đồng đội gợi ý và nói to đáp án.',
     clue: 'Gợi ý cho đồng đội, đừng nói từ này', watch: 'Đội bạn đang nghỉ. Để ý xem có ai phạm luật không.', hit: 'Đúng', skip: 'Bỏ qua', hits: (n) => `${n} từ đúng`,
   },
   'that-bia': {
     name: '3 True 2 Lies', line: 'Đoán xem điều nào thật, điều nào bịa, và là của ai.',
-    rules: ['Mỗi người viết ba điều thật và hai điều bịa về mình. Hết câu mới thì viết tiếp.', 'Đội bạn thấy năm câu của đội khác, đã trộn và giấu tên.', 'Đoán đúng thật hay bịa được 1 điểm. Đoán đúng là của ai được thêm 2 điểm.', 'Cả đội dùng chung một bảng trả lời, ai bấm cũng được. Đội nhiều điểm hơn thắng ván.', 'Chơi 2 hoặc 3 người: mỗi người tự đoán chuyện của một người khác, chỉ tính thật hay bịa. Ai không viết thì người đoán được luôn 5 điểm.'],
+    rules: ['Mỗi người có 4 phút để viết ba điều thật và hai điều bịa về mình. Ván sau dùng câu chưa hiện, hết thì viết tiếp.', 'Đội bạn thấy năm câu của đội khác, đã trộn và giấu tên. Có 90 giây để đoán.', 'Đoán đúng thật hay bịa được 1 điểm. Đoán đúng là của ai được thêm 2 điểm.', 'Cả đội dùng chung một bảng trả lời, ai bấm cũng được. Đội nhiều điểm hơn thắng ván.', 'Chơi 2 hoặc 3 người: mỗi người tự đoán chuyện của một người khác, chỉ tính thật hay bịa. Ai không viết thì người đoán được luôn 5 điểm.'],
     write: 'Viết về bạn', yes: 'Điều thật', no: 'Điều bịa', yesHint: 'Ví dụ: tôi từng ngủ quên ở sân bay', noHint: 'Bịa sao cho dễ tin', save: 'Xong', skip: 'Bỏ qua, chỉ chơi đoán', skipAlone: 'Bỏ qua, đối thủ được 5 điểm', free: (n) => `Thiếu ${n} câu chưa viết, người đoán được luôn ${n} điểm.`, wrote: (a, b) => `${a} trên ${b} người đã viết`, privacy: 'Chưa ai thấy bạn viết gì. Tên chỉ hiện khi lật đáp án, và tất cả bị xóa cùng phòng.',
     about: (t) => `Chuyện của ${t}`, truth: 'Thật', lie: 'Bịa', whose: 'Của ai?', done: 'Chốt đáp án', score: (n) => `${n} điểm đoán`,
   },
@@ -64,12 +64,12 @@ export const G = {
   },
   've-doan': {
     name: 'Draw & Guess', line: 'Một người vẽ, cả đội đoán, không ai được nói gợi ý.',
-    rules: ['Các đội nhận cùng một từ. Mỗi đội có một người vẽ, chỉ máy người đó thấy từ.', 'Người vẽ không được nói và không được viết chữ.', 'Đồng đội gõ đáp án, không cần dấu. Đội đoán ra trước thắng ván. Ván sau đổi người vẽ.', 'Chơi 2 hoặc 3 người: ai cũng vẽ một từ riêng trong 40 giây, rồi đoán hình của người khác. Đoán ra nhanh hơn thì thắng.'],
+    rules: ['Các đội nhận cùng một từ và có 60 giây. Mỗi đội có một người vẽ, chỉ máy người đó thấy từ.', 'Người vẽ không được nói và không được viết chữ.', 'Đồng đội gõ đáp án, không cần dấu. Đội đoán ra trước thắng ván. Ván sau đổi người vẽ.', 'Chơi 2 hoặc 3 người: ai cũng vẽ một từ riêng trong 40 giây, rồi đoán hình của người khác. Đoán ra nhanh hơn thì thắng.'],
     draw: 'Hãy vẽ', guess: (n) => `${n} đang vẽ. Đây là gì?`, clear: 'Xóa hết', colors: ['Đen', 'Đỏ', 'Xanh', 'Vàng'], solved: 'Đội bạn đoán ra rồi!', ready: 'Vẽ xong', drew: (n) => `${n} đã vẽ gì đây?`,
   },
   'ma-soi': {
     name: 'Werewolf Night', line: 'Dân làng tìm sói trước khi sói ăn hết làng. Ứng dụng làm quản trò.',
-    rules: ['Mỗi máy chỉ hiện vai của người đó. Đừng cho ai xem.', 'Ban đêm ai cũng phải bấm một tên, kể cả dân làng, để không lộ ai có vai.', 'Sáng ra cả làng bàn bạc rồi bỏ phiếu treo cổ một người. Hòa phiếu thì không ai bị treo.', 'Sói thắng khi số sói bằng số người còn lại. Làng thắng khi hết sói. Cả phe thắng cùng về nhất, kể cả người đã chết.', 'Từ 7 người có 2 sói và thêm phù thủy. Từ 10 người có 3 sói.', 'Dưới 5 người thì ứng dụng thêm dân làng máy cho đủ 5. Máy cũng có thể là sói, và khi hòa phiếu thì bốc thăm.'],
+    rules: ['Mỗi máy chỉ hiện vai của người đó. Đừng cho ai xem.', 'Sói chọn một người để ăn. Tiên tri soi xem một người có phải sói không. Bảo vệ che chở một người, không được chọn cùng một người hai đêm liền. Phù thủy có một bình cứu và một bình độc, mỗi bình dùng một lần.', 'Ban đêm ai cũng phải bấm một tên, kể cả dân làng, để không lộ ai có vai.', 'Sáng ra cả làng bàn bạc rồi bỏ phiếu treo cổ một người. Hòa phiếu thì không ai bị treo.', 'Sói thắng khi số sói bằng số dân còn sống. Làng thắng khi hết sói. Cả phe thắng cùng về nhất, kể cả người đã chết.', 'Từ 7 người có 2 sói và thêm phù thủy. Từ 10 người có 3 sói.', 'Dưới 5 người thì ứng dụng thêm dân làng máy cho đủ 5. Máy cũng có thể là sói, và khi hòa phiếu thì bốc thăm.'],
     role: { wolf: 'Ma sói', seer: 'Tiên tri', guard: 'Bảo vệ', witch: 'Phù thủy', villager: 'Dân làng' },
     job: { wolf: 'Mỗi đêm cùng bầy sói chọn một người để cắn.', seer: 'Mỗi đêm soi một người xem có phải sói không.', guard: 'Mỗi đêm che chở một người, có thể là chính mình. Không được chọn một người hai đêm liền.', witch: 'Có một bình cứu và một bình độc, mỗi bình dùng một lần.', villager: 'Không có phép gì. Ban ngày hãy tìm ra sói.' },
     yourRole: 'Vai của bạn', ok: 'Tôi đã nhớ vai', inPlay: 'Trong ván này có', pack: (n) => `Bầy sói: ${n}`, peek: 'Xem lại vai của tôi',
@@ -83,7 +83,7 @@ export const G = {
   },
   'that-thach': {
     name: 'Truth or Dare', line: 'Cả nhóm tự viết câu Thật và Thách, tới lượt ai thì bóc ngẫu nhiên.',
-    rules: ['Mỗi người viết vài câu Thật và Thách trên máy mình. Bí ý tưởng thì bấm Gợi ý cho tôi để lấy câu có sẵn.', 'Tới lượt, bạn chọn Thật hoặc Thách. Ứng dụng bóc ngẫu nhiên một câu do người khác viết, không bao giờ là câu của bạn.', 'Làm xong thì những người còn lại chấm. Thật được 1 điểm, Thách được 2 điểm. Bỏ qua hoặc bị chấm chưa đạt thì 0 điểm.', 'Hết một vòng thì xếp hạng theo điểm. Câu chưa bóc được giữ lại cho ván sau, và ai cũng có thể viết thêm.', 'Hết câu của nhóm thì ứng dụng dùng câu có sẵn.'],
+    rules: ['Mỗi người viết vài câu Thật và Thách trên máy mình. Bí ý tưởng thì bấm Gợi ý cho tôi để lấy câu có sẵn.', 'Tới lượt, bạn chọn Thật hoặc Thách. Ứng dụng bóc ngẫu nhiên một câu do người khác viết, không bao giờ là câu của bạn.', 'Làm xong thì những người còn lại chấm. Thật được 1 điểm, Thách được 2 điểm. Bỏ qua, hoặc có nhiều người chấm Chưa đạt hơn Đạt, thì 0 điểm.', 'Hết một vòng thì xếp hạng theo điểm. Câu chưa bóc được giữ lại cho ván sau, và ai cũng có thể viết thêm.', 'Hết câu của nhóm thì ứng dụng dùng câu có sẵn.'],
     write: 'Viết câu cho mọi người bóc', hidden: 'Không ai biết câu nào của ai.', truth: 'Thật', dare: 'Thách', hint: { truth: 'Ví dụ: Bạn từng thích ai trong phòng?', dare: 'Ví dụ: Hát một bài thiếu nhi' }, add: 'Thêm', suggest: 'Gợi ý cho tôi', drop: (t) => `Xóa câu: ${t}`, ready: 'Tôi viết xong rồi', edit: 'Viết thêm',
     total: (n) => `Cả phòng đã có ${n} câu`, readyN: (n, of) => `${n}/${of} người viết xong`, pickMine: 'Tới lượt bạn. Chọn đi!', pickTheirs: (n) => `${n} đang chọn`, left: (n) => (n ? `còn ${n} câu` : 'câu có sẵn'), next: (n) => `Tiếp theo: ${n}`,
     turn: (n) => `Lượt của ${n}`, yours: 'Lượt của bạn', own: 'Câu do một người trong phòng viết', stock: 'Câu có sẵn của ứng dụng', wait: 'Làm đi, mọi người sẽ chấm.', skip: 'Tôi bỏ qua', judge: 'Làm xong thì chấm', yes: 'Đạt', no: 'Chưa đạt', voted: (n, of) => `${n}/${of} người đã chấm`,
@@ -97,7 +97,7 @@ export const G = {
   },
   'gian-diep': {
     name: 'Find the Spy', line: 'Ai cũng có một từ, riêng gián điệp có từ khác. Tìm ra người đó.',
-    rules: ['Mọi người nhận cùng một từ, gián điệp nhận một từ gần giống. Không ai được báo mình là gián điệp, kể cả gián điệp.', 'Lần lượt từng người nói một gợi ý về từ của mình. Đừng nói quá rõ, cũng đừng nói quá mơ hồ. Có thể gõ lại để cả phòng nhớ.', 'Bàn bạc rồi bỏ phiếu loại một người. Hòa phiếu thì không ai bị loại.', 'Dân thường thắng khi loại hết gián điệp. Gián điệp thắng khi số gián điệp bằng số dân còn lại, hoặc khi hai lần bỏ phiếu liền không loại được ai.', 'Từ 7 người có 2 gián điệp. Cả phe thắng cùng về nhất.', 'Chơi 2 người: hai từ có thể giống hoặc khác nhau. Mỗi người gợi ý hai lần rồi đoán "giống" hay "khác". Cùng đúng thì ai bấm nhanh hơn thắng.'],
+    rules: ['Mọi người nhận cùng một từ, gián điệp nhận một từ gần giống. Không ai được báo mình là gián điệp, kể cả gián điệp.', 'Lần lượt từng người nói một gợi ý về từ của mình trong 30 giây. Đừng nói quá rõ, cũng đừng nói quá mơ hồ. Có thể gõ lại để cả phòng nhớ.', 'Bàn bạc rồi bỏ phiếu loại một người. Hòa phiếu thì không ai bị loại.', 'Dân thường thắng khi loại hết gián điệp. Gián điệp thắng khi số gián điệp bằng số dân còn lại, hoặc khi hai lần bỏ phiếu liền không loại được ai.', 'Từ 7 người có 2 gián điệp. Cả phe thắng cùng về nhất.', 'Chơi 2 người: hai từ có thể giống hoặc khác nhau. Mỗi người gợi ý hai lần rồi đoán "giống" hay "khác". Cùng đúng thì ai bấm nhanh hơn thắng.'],
     yours: 'Từ của bạn', keep: 'Đừng cho ai xem và đừng nói ra từ này.', ok: 'Tôi đã nhớ từ', peek: 'Xem lại từ của tôi', spies: (n) => `Trong phòng có ${n} gián điệp. Có thể chính là bạn.`, duel: 'Từ của người kia có thể giống hoặc khác từ của bạn.',
     lap: (n) => `Vòng ${n}`, turn: (n) => `${n} đang gợi ý`, myTurn: 'Tới lượt bạn gợi ý', say: 'Nói to một gợi ý rồi bấm Xong.', type: 'Gõ lại nếu muốn', done: 'Xong', next: (n) => `Tiếp theo: ${n}`, clues: 'Các gợi ý', spoken: 'nói miệng',
     talk: 'Ai là gián điệp?', talkHint: 'Bàn bạc đi. Khi mọi người bấm sẵn sàng thì bỏ phiếu sớm.', ready: 'Sẵn sàng bỏ phiếu', readyN: (a, b) => `${a} trên ${b} người sẵn sàng`, vote: 'Loại ai?', voted: (a, b) => `${a} trên ${b} người đã bỏ phiếu`,
@@ -117,41 +117,41 @@ export const G = {
   },
   'so-doc-nhat': {
     name: 'Only One', line: 'Chọn số nhỏ nhất mà không ai chọn giống bạn.',
-    rules: ['Mỗi người bí mật chọn một số.', 'Trong những số chỉ có một người chọn, số nhỏ nhất về nhất.', 'Chọn trùng nhau thì cùng về bét.', 'Chơi 2 người: số lớn hơn thắng, trừ khi hai số liền nhau thì số nhỏ hơn thắng.'],
+    rules: ['Mỗi người bí mật chọn một số trên màn hình trong 20 giây.', 'Trong những số chỉ có một người chọn, số nhỏ nhất về nhất.', 'Chọn trùng nhau hoặc không kịp chọn thì cùng về bét.', 'Chơi 2 người: số lớn hơn thắng, trừ khi hai số liền nhau thì số nhỏ hơn thắng.'],
     duel: 'Số lớn hơn thắng. Hai số liền nhau thì số nhỏ thắng.',
     pick: 'Chọn một số', yours: (n) => `Bạn chọn số ${n}`, chose: (n) => `số ${n}`,
   },
   guessing: {
     name: 'Guessing', line: 'Cùng một câu hỏi, 4 đáp án. Đúng và nhanh thì nhiều điểm.',
-    rules: ['Chủ phòng chọn chủ đề. Mỗi ván có 5 câu, mọi máy hiện cùng một câu.', 'Có 10 giây để chọn một trong 4 đáp án. Chọn rồi thì không đổi được.', 'Đúng được từ 500 tới 1000 điểm, càng nhanh càng nhiều. Sai được 0 điểm.', 'Sau mỗi câu, mọi máy hiện đáp án đúng và bảng điểm. Ai nhiều điểm nhất sau 5 câu về nhất.'],
+    rules: ['Chủ phòng chọn chủ đề. Mỗi ván có 5 câu, mọi máy hiện cùng một câu.', 'Có 10 giây để chọn một trong 4 đáp án. Chọn rồi thì không đổi được. Ai cũng chọn xong thì qua câu sớm.', 'Đúng được từ 500 tới 1000 điểm, càng nhanh càng nhiều. Sai được 0 điểm.', 'Sau mỗi câu, mọi máy hiện đáp án đúng và bảng điểm. Ai nhiều điểm nhất sau 5 câu về nhất.'],
     option: 'Chủ đề', options: { mix: 'Trộn 5 chủ đề chính', artist: 'Nghệ sĩ Việt Nam', song: 'Bài hát Việt hot 2026', dish: 'Đặc sản vùng miền', film: 'Phim nổi tiếng', game: 'Game nổi tiếng', animal: 'Động vật', food: 'Đồ ăn', thing: 'Đồ vật', vehicle: 'Xe cộ, máy bay, tàu', vietnam: 'Địa danh Việt Nam', world: 'Địa danh thế giới' },
     count: (k, n) => `Câu ${k}/${n}`, photo: 'Ảnh của câu hỏi', locked: 'Đã chốt. Chờ mọi người.', answered: (a, b) => `${a}/${b} người đã trả lời`,
     right: (n) => `Đúng! +${n}`, wrong: 'Sai rồi', slow: 'Hết giờ', answer: 'Đáp án', points: (n) => `${n} điểm`, hits: (n, of) => `đúng ${n}/${of} câu`, list: 'Đáp án 5 câu', credit: (by, lic) => `Ảnh: ${by}, ${lic}`,
   },
   'bat-song': {
     name: 'Same Wave', line: 'Một người gợi ý, cả nhóm đoán điểm bí mật nằm ở đâu trên thang.',
-    rules: ['Mỗi ván có một thang giữa hai thái cực, ví dụ từ Lạnh tới Nóng, và một điểm bí mật trên đó.', 'Chỉ người gợi ý thấy điểm đó. Họ viết một gợi ý, ví dụ "cà phê sữa đá". Không được dùng số.', 'Những người khác kéo thanh tới chỗ mình đoán. Ai gần nhất về nhất.', 'Người gợi ý được tính theo độ lệch trung bình của cả nhóm, nên gợi ý càng rõ càng lợi. Ván sau đổi người.', 'Chơi 2 người: cả hai cùng viết gợi ý, rồi đoán của nhau.'],
+    rules: ['Mỗi ván có một thang giữa hai thái cực, ví dụ từ Lạnh tới Nóng, và một điểm bí mật trên đó.', 'Chỉ người gợi ý thấy điểm đó. Họ viết một gợi ý, ví dụ "cà phê sữa đá". Không được dùng số.', 'Những người khác kéo thanh tới chỗ mình đoán. Ai gần nhất về nhất.', 'Người gợi ý được xếp hạng theo độ lệch trung bình của cả nhóm. Không kịp viết gợi ý thì về bét. Ván sau đổi người.', 'Chơi 2 người: cả hai cùng viết gợi ý, rồi đoán của nhau. Ai đoán gần hơn thắng.'],
     yours: 'Điểm bí mật của bạn', write: 'Gợi ý của bạn', hint: 'Một thứ nằm đúng chỗ này', wait: (n) => `${n} đang nghĩ gợi ý`, clue: (n) => `Gợi ý của ${n}`, place: 'Kéo tới chỗ bạn đoán', lock: 'Chốt', sent: 'Đã gửi gợi ý.', noClue: 'không kịp gợi ý',
     off: (n) => (n ? `lệch ${n}` : 'trúng ngay chỗ'), avg: (n) => `người gợi ý, cả nhóm lệch trung bình ${n}`, free: 'không có gợi ý để đoán', target: 'Điểm bí mật',
   },
   'color-hunt': {
     name: 'Color Hunt', line: 'Chạy đi tìm một món đồ đúng màu rồi chụp lại.',
-    rules: ['Mọi máy hiện cùng một màu. Có 60 giây để tìm một thứ giống màu đó.', 'Đưa món đồ vào giữa khung hình rồi chụp. Chưa ưng thì chụp lại, máy giữ tấm giống nhất.', 'Ai có màu giống nhất về nhất. Chụp dưới ánh sáng tốt sẽ đúng màu hơn.', 'Cuối ván cả phòng xem ảnh nhỏ của nhau, sang ván sau ảnh bị xóa.'],
+    rules: ['Mọi máy hiện cùng một màu. Có 60 giây để tìm một thứ giống màu đó.', 'Đưa món đồ vào giữa khung hình rồi chụp. Chưa ưng thì chụp lại, máy giữ tấm giống nhất. Cả phòng cùng bấm xong thì hết ván sớm.', 'Ai có màu giống nhất về nhất. Chụp dưới ánh sáng tốt sẽ đúng màu hơn.', 'Cuối ván cả phòng xem ảnh nhỏ của nhau, sang ván sau ảnh bị xóa.'],
     find: 'Tìm màu', shoot: 'Chụp ảnh', again: 'Chụp lại', done: 'Chốt tấm này', score: (n) => `giống ${n}%`, best: (n) => `Tốt nhất: giống ${n}%`, last: (n) => `Tấm vừa chụp giống ${n}%, vẫn giữ tấm cũ.`, reading: 'Đang đọc màu…', photoOf: (n) => `Ảnh của ${n}`,
   },
   'khac-mau': {
     name: 'Odd Color', line: 'Tìm ô có màu hơi khác những ô còn lại.',
-    rules: ['Mỗi bảng có một ô khác màu. Bấm trúng thì sang bảng mới, khó hơn.', 'Bấm sai thì bị khóa một giây.', 'Ai qua nhiều bảng nhất trong 25 giây về nhất.'],
+    rules: ['Mỗi bảng có một ô khác màu. Bấm trúng thì sang bảng mới, khó hơn.', 'Bấm sai thì bị khóa một giây.', 'Ai qua nhiều bảng nhất trong 25 giây về nhất. Bằng nhau thì ai tới trước đứng trên.'],
     score: (n) => `${n} bảng`, tile: (n) => `Ô ${n}`,
   },
   'nho-day': {
     name: 'Repeat It', line: 'Nhớ thứ tự đèn sáng rồi bấm lại cho đúng.',
-    rules: ['Nhìn các ô sáng lên rồi bấm lại đúng thứ tự.', 'Đúng thì dãy dài thêm một ô. Sai ba lần thì dừng.', 'Ai nhớ được dãy dài nhất trong 60 giây về nhất.'],
+    rules: ['Nhìn các ô sáng lên rồi bấm lại đúng thứ tự.', 'Đúng thì dãy dài thêm một ô. Sai ba lần thì dừng.', 'Ai nhớ được dãy dài nhất trong 60 giây về nhất. Bằng nhau thì ai tới trước đứng trên.'],
     look: 'Nhìn kỹ…', turn: 'Tới lượt bạn', score: (n) => (n ? `dãy ${n} ô` : 'chưa được dãy nào'), lives: (n) => `Còn ${n} lần sai`, colors: ['Đỏ', 'Xanh dương', 'Vàng', 'Xanh lá'],
   },
   'tap-so': {
     name: '1 to 20', line: 'Bấm từ 1 tới 20 thật nhanh.',
-    rules: ['Hai mươi số nằm lộn xộn, máy nào cũng giống nhau.', 'Bấm lần lượt từ 1 tới 20.', 'Ai xong trước về nhất. Hết 45 giây chưa xong thì về bét.'],
+    rules: ['Hai mươi số nằm lộn xộn, máy nào cũng giống nhau.', 'Bấm lần lượt từ 1 tới 20. Bấm nhầm không bị phạt.', 'Ai xong trước về nhất. Hết 45 giây chưa xong thì về bét.'],
     next: (n) => `Tìm số ${n}`,
   },
   'gan-nhat': {
@@ -161,7 +161,7 @@ export const G = {
   },
   'doc-vi': {
     name: 'Read Me', line: 'Đoán xem người kia sẽ chọn gì.',
-    rules: ['Trả lời năm câu chọn một trong hai về chính bạn.', 'Sau đó đoán xem một người khác đã chọn gì.', 'Đoán trúng nhiều câu hơn thì đứng trên. Hết giờ chưa chọn thì máy chọn hộ.'],
+    rules: ['Trong 45 giây, trả lời thật năm câu chọn một trong hai về chính bạn. Hết giờ chưa chọn thì máy chọn hộ.', 'Sau đó có 45 giây để đoán xem một người khác đã chọn gì.', 'Đoán trúng nhiều câu hơn thì đứng trên. Câu bỏ trống tính là đoán sai.'],
     self: 'Bạn chọn gì?', guess: (n) => `${n} đã chọn gì?`, score: (n) => `trúng ${n} trên 5`, or: 'hay', about: (a, b) => `${a} đoán ${b}`,
   },
 };

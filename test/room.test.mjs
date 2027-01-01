@@ -452,3 +452,44 @@ test('team points stay with each member when the room becomes too small for team
   for (const id of teams[win]) assert.equal(points[id], 1);
   assert.equal(points[t.ids[gone]], 0);
 });
+
+test('sitting a game out: nobody waits, the room goes on, and coming back works', async () => {
+  const t = await table(['An', 'Bình', 'Chi']);
+  await assert.rejects(t.go(1, { type: 'sitOut' }), { code: 'too_late' });
+  await t.start('so-doc-nhat'); t.play();
+  await t.go(2, { type: 'sitOut' });
+  let v = await t.see(2);
+  assert.equal(v.current.live.playing, false); assert.equal(v.players[2].out, true); assert.equal(v.current.live.total, 2);
+  await assert.rejects(t.send(2, 3), { code: 'next_round' });
+  await t.send(0, 1); await t.send(1, 2);
+  v = await t.see(2);
+  assert.deepEqual(v.current.last.rows.map((r) => r.id), [t.ids[0], t.ids[1]]);
+  await t.go(0, { type: 'nextRound', step: 1 }); t.play();
+  assert.deepEqual((await t.see(0)).current.live.total, 2);
+  await t.send(0, 1, 2); await t.send(1, 2, 2);
+  await t.go(2, { type: 'sitIn' });
+  await t.go(0, { type: 'nextRound', step: 2 }); t.play();
+  assert.equal((await t.see(2)).current.live.playing, true);
+  for (const i of [0, 1, 2]) await t.go(i, { type: 'sitOut' }); // the last one out ends the game
+  v = await t.see(0);
+  assert.equal(v.current, null); assert.ok(v.players.every((p) => !p.out));
+  await t.go(0, { type: 'startGame', id: 'phan-xa', step: v.step });
+});
+
+test('sitting out of any game never blocks it', async () => {
+  for (const id of Object.keys(GAMES)) {
+    const t = await table(['An', 'Bình', 'Chi', 'Dũng', 'Em']);
+    await t.start(id); t.play(); await t.see(0);
+    await t.go(1, { type: 'sitOut' });
+    let v = await t.see(0);
+    for (let i = 0; i < 700 && v.current.live; i++) { t.time.now += 20000; v = await t.see(i % 5); }
+    assert.ok(v.current.last, id);
+    await t.go(0, { type: 'nextRound', step: 1 }); t.play();
+    assert.equal((await t.see(1)).current.live.playing, false, id);
+  }
+});
+
+test('puzzles: no accepted answer belongs to two puzzles', () => {
+  const all = PUZZLES.flatMap((p) => [...new Set([p.answer, ...p.also].map(plain))]);
+  assert.equal(new Set(all).size, all.length);
+});

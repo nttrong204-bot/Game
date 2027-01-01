@@ -59,7 +59,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   const face = (id) => (alone(id) ? critter(looks(alone(id))) : id in TEAM_TINT ? flag(id) : critter(looks(id)));
   const isHost = () => ui.view?.hostId === ui.view?.me;
   const here = () => ui.view.players.filter((p) => !p.left);
-  const tags = (p) => [p.id === ui.view.me && S.you, p.id === ui.view.hostId && S.host, p.away && S.away].filter(Boolean).join(', ');
+  const tags = (p) => [p.id === ui.view.me && S.you, p.id === ui.view.hostId && S.host, p.out && S.out, p.away && S.away].filter(Boolean).join(', ');
   const err = (e) => S.errors[e?.code] ?? S.errors.other;
   const msg = () => `<p class="msg" data-msg role="status">${esc(ui.msg)}</p>`;
   const sure = (act, label, data) => h.btn(act, ui.sure === act + (data?.id ?? '') ? S.confirm : label, 'plain', { ...data, sure: act + (data?.id ?? '') });
@@ -168,7 +168,8 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
         : `${nameField()}<div class="dock">${msg()}${h.btn('create', S.createAndPlay, 'go wide')}</div>`}</section>`;
   }
 
-  const roomBar = () => `<header class="bar">${ui.view.current || ui.tab === 'games' ? `<b class="code">${ui.view.code}</b>` : ''}${ui.view.current ? `<span>${G[ui.view.current.gameId].name}</span>` : `<span>${S.app}</span>`}${h.btn('menu', S.menu, 'plain')}</header>${ui.offline ? `<p class="offline">${S.offline}</p>` : ''}`;
+  const meOut = () => !!ui.view.players.find((p) => p.id === ui.view.me)?.out;
+  const roomBar = () => `<header class="bar">${ui.view.current ? h.btn('exit', S.exit, 'plain out') : ''}${!ui.view.current && ui.tab === 'games' ? `<b class="code">${ui.view.code}</b>` : ''}${ui.view.current ? `<span>${G[ui.view.current.gameId].name}</span>` : `<span>${S.app}</span>`}${h.btn('menu', S.menu, 'plain')}</header>${ui.offline ? `<p class="offline">${S.offline}</p>` : ''}`;
 
   function lobbyView() {
     const v = ui.view;
@@ -183,25 +184,26 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   function restView() {
     const v = ui.view, c = v.current, { last } = c, scr = SCREENS[c.gameId];
     if (calm(c.gameId)) return `${roomBar()}<section class="panel">${scr.show(last.shown, h)}</section>
-      <div class="dock">${msg()}${isHost() ? `<p class="pair">${h.btn('do', S.finish, 'plain', { type: 'endGame' })}${h.btn('do', S.nextLap, 'go', { type: 'nextRound' })}</p>` : `<p class="hint">${S.waitNext}</p>`}</div>`;
+      <div class="dock">${msg()}${isHost() ? `<p class="pair">${h.btn('do', S.finish, 'plain', { type: 'endGame' })}${h.btn('do', S.nextLap, 'go', { type: 'nextRound' })}</p>` : `${meOut() ? h.btn('do', S.sitIn, 'go wide', { type: 'sitIn' }) : `<p class="hint">${S.waitNext}</p>`}`}</div>`;
     const mine = last.rows.find((r) => r.id === (last.teams ? h.myTeam : v.me)), hit = last.rows.filter((r) => r.penalty);
     const over = c.goal === 'points' ? c.standings[0].points >= c.target : c.played >= c.target;
     const same = last.rows.every((r) => r.place === 1), place = mine && S.place(mine.place, mine.last);
     const won = mine?.place === 1 && !same;
-    const champs = c.standings.filter((r) => r.rank === 1).map((r) => h.name(r.id)).join(', ');
+    const first = c.standings.filter((r) => r.rank === 1);
+    const champion = first.length === c.standings.length ? S.noChampion : S.champion(first.map((r) => h.name(r.id)).join(', '));
     const tab = ui.rest || 'round'; // the answers first, also after the last round
     const round = () => `<section class="panel">${scr.show(last.shown, h)}<ol class="round">${last.rows.map((r) => `<li class="${r.penalty ? 'hit' : ''}"><b>${same || r.last ? '' : medal(r.place)}<span>${S.place(r.place, r.last)}</span></b>${face(r.id)}<div><strong>${esc(h.name(r.id))}</strong><small>${esc(scr.note(r.id, last.shown, h))}</small></div><em>${S.plus(r.points)}</em></li>`).join('')}</ol>
       ${hit.length && c.who !== 'none' ? `<p class="fineall"><b>${esc(c.penalty || S.penaltyDefault)}</b>: ${esc(hit.map((r) => h.name(r.id)).join(', '))}</p>` : ''}</section>`;
-    const board = () => `<section class="stand">${over ? `<h2>${esc(S.champion(champs))}</h2>` : ''}${podium(c.standings)}${ranking(c.standings, { teams: last.teams })}<p class="hint">${c.goal === 'points' ? S.goalPoints(c.target) : S.goalRounds(c.played, c.target)}. ${S.how}</p></section>`;
-    return `${roomBar()}<section class="verdict ${won ? 'win' : mine?.penalty && !same ? 'lose' : ''}">${mine ? `<div class="star">${face(mine.id)}</div>` : ''}<div><p>${S.result(c.played)}${over ? `. ${esc(S.champion(champs))}` : ''}</p><h1>${!mine ? S.satOut : same ? S.allSame : last.teams?.[mine.id].length > 1 ? S.teamWas(h.name(mine.id), place) : S.youWere(place)}</h1>${mine?.penalty ? `<p class="fine">${esc(c.penalty || S.penaltyDefault)}</p>` : ''}</div></section>
+    const board = () => `<section class="stand">${over ? `<h2>${esc(champion)}</h2>` : ''}${podium(c.standings)}${ranking(c.standings, { teams: last.teams })}<p class="hint">${c.goal === 'points' ? S.goalPoints(c.target) : S.goalRounds(c.played, c.target)}. ${S.how}</p></section>`;
+    return `${roomBar()}<section class="verdict ${won ? 'win' : mine?.penalty && !same ? 'lose' : ''}">${mine ? `<div class="star">${face(mine.id)}</div>` : ''}<div><p>${S.result(c.played)}${over ? `. ${esc(champion)}` : ''}</p><h1>${!mine ? S.satOut : same ? S.allSame : last.teams?.[mine.id].length > 1 ? S.teamWas(h.name(mine.id), place) : S.youWere(place)}</h1>${mine?.penalty ? `<p class="fine">${esc(c.penalty || S.penaltyDefault)}</p>` : ''}</div></section>
       ${tabs('rest', tab, [['round', S.thisRound], ['board', S.board]], 'tabs two-tabs')}${tab === 'round' ? round() : board()}
-      <div class="dock">${msg()}${isHost() ? `<p class="pair">${h.btn('do', over ? S.again : S.finish, 'plain', { type: over ? 'nextRound' : 'endGame' })}${h.btn('do', over ? S.finish : S.next, 'go', { type: over ? 'endGame' : 'nextRound' })}</p>` : `<p class="hint">${S.waitNext}</p>`}</div>`;
+      <div class="dock">${msg()}${isHost() ? `<p class="pair">${h.btn('do', over ? S.again : S.finish, 'plain', { type: over ? 'nextRound' : 'endGame' })}${h.btn('do', over ? S.finish : S.next, 'go', { type: over ? 'endGame' : 'nextRound' })}</p>` : `${meOut() ? h.btn('do', S.sitIn, 'go wide', { type: 'sitIn' }) : `<p class="hint">${S.waitNext}</p>`}`}</div>`;
   }
 
   function liveView() {
     const v = ui.view, c = v.current, l = c.live;
     if (l.phase === 'ready') return `${roomBar()}<section class="stage ready"><p class="big">${S.round(l.n)}. ${S.ready}</p><div class="burst">${gameIcon(c.gameId)}</div><p class="count" data-count></p><h1>${G[c.gameId].name}</h1><p>${G[c.gameId].line}</p></section>`;
-    if (!l.playing) return `${roomBar()}<section class="stage"><p class="big">${S.sitting}</p></section>`;
+    if (!l.playing) return `${roomBar()}<section class="stage"><p class="big">${meOut() ? S.youOut : S.sitting}</p>${meOut() ? h.btn('do', S.sitIn, 'go wide', { type: 'sitIn' }) : ''}</section>`;
     return `${roomBar()}<div class="time"><i></i></div><section class="stage" data-game="${c.gameId}">${SCREENS[c.gameId].html(l, h)}</section><p class="done" data-done></p>`;
   }
 
@@ -211,13 +213,21 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       <p class="roomcode" aria-label="${[...v.code].join(' ')}">${[...v.code].map((c) => `<span aria-hidden="true">${c}</span>`).join('')}</p><p>${url ? S.qrHow : S.qrDemo}</p>
       <p class="pair">${url ? h.btn('invite', S.invite, 'dark') : ''}${h.btn('copy', S.copyCode, 'plain')}</p><p class="hint" role="status">${S.inRoom(here().length)}</p></section>`;
   }
+  // Every way out of a game, with what each one does to the others.
+  function exitView() {
+    const way = (act, title, text, cls, data) => h.btn(act, `<strong>${title}</strong><small>${text}</small>`, `way ${cls}`, data);
+    return `<header class="bar"><span>${G[ui.view.current.gameId].name}</span>${h.btn('menu', S.close, 'plain')}</header><section class="panel ways"><h2>${S.exitTitle}</h2>${msg()}
+      ${isHost() ? way('endGame', S.stop, S.stopText, 'plain') : ''}${meOut() ? '' : way('do', S.sitOut, S.sitOutText, 'plain', { type: 'sitOut' })}${way('leave', S.leave, S.leaveText, 'plain')}${h.btn('menu', S.stay, 'go wide')}</section>`;
+  }
   function menuView() {
     const v = ui.view;
     if (ui.menu === 'qr') return qrView();
+    if (ui.menu === 'exit' && v.current) return exitView();
     return `<header class="bar"><b class="code">${v.code}</b><span>${S.menu}</span>${h.btn('menu', S.close, 'plain')}</header><section class="panel"><h2>${S.inRoom(here().length)}</h2>
       <ul class="people">${here().map((p) => `<li${p.away ? ' class="away"' : ''}>${face(p.id)}<strong>${esc(p.name)}</strong><small>${tags(p)}</small>${isHost() && p.id !== v.me ? sure('kick', S.kick, { id: p.id }) : ''}</li>`).join('')}</ul>${msg()}
       ${h.btn('qr', S.qrInvite, 'dark wide')}
       ${h.btn('mute', S.sound(!storage.get('mute')), 'plain')}
+      ${v.current ? `<details class="more"><summary>${S.rules}: ${G[v.current.gameId].name}</summary><ul class="rules">${G[v.current.gameId].rules.map((x) => `<li>${x}</li>`).join('')}</ul></details>` : ''}
       ${isHost() ? (v.current ? sure('endGame', S.stop) : '') : `${sure('claimHost', S.claim)}<p class="hint">${S.claimHint}</p>`}${sure('leave', S.leave)}</section>`;
   }
 
@@ -242,7 +252,9 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   function drawMenu() {
     const was = !over.hidden, now = !!(ui.menu && ui.view);
     forgetButtons(menu);
+    const open = was && !!menu.querySelector('details[open]');
     menu.innerHTML = now ? menuView() : '';
+    if (open) menu.querySelector('details')?.setAttribute('open', '');
     over.hidden = !now; main.inert = now; root.classList.toggle('covered', now);
     if (now && !was) menu.querySelector('[data-act=menu]').focus({ preventScroll: true });
     if (was && !now) main.querySelector('[data-act=menu]')?.focus({ preventScroll: true });
@@ -320,6 +332,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     if (!w) ui.wheel = null;
     else if (w.n !== ui.wheelSeen) { if (w.ago < 60000) spinHere(w.ids, w.pick, w.n, w.ago); else ui.wheelSeen = w.n; } // an old spin is not replayed
     cues(ui.view, out.view).forEach(sound);
+    if (ui.menu === 'exit' && !out.view.current) ui.menu = false;
     ui.view = out.view; ui.version = out.version; ui.offline = false;
     keepAwake();
     draw(); onView?.(ui.view);
@@ -397,6 +410,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     rest({ v }) { ui.rest = v; draw(true); },
     closeWheel() { ui.wheel = null; ui.tab = 'games'; draw(true); },
     back() { ui.game = null; draw(true); },
+    exit() { ui.menu = 'exit'; drawMenu(); },
     qr() { ui.menu = 'qr'; ui.sure = null; drawMenu(); },
     menu() { ui.menu = !ui.menu; ui.sure = null; drawMenu(); },
     mute() { storage.set('mute', !storage.get('mute')); drawMenu(); sound('right'); },
@@ -409,9 +423,9 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       const { goal, target } = ui.find;
       return act({ type: 'startGame', id, option: ui.option[id], goal, target: target[goal], who: ui.who, penalty });
     },
-    do: (action) => act(action),
+    do: (action) => { if (action.type === 'sitOut') ui.menu = false; return act(action); },
     kick: ({ id }) => act({ type: 'kick', id }), claimHost: () => act({ type: 'claimHost' }), leave: () => act({ type: 'leave' }),
-    endGame: async () => { ui.menu = false; drawMenu(); await act({ type: 'endGame' }); },
+    endGame: async () => { ui.menu = false; ui.tab = 'games'; drawMenu(); await act({ type: 'endGame' }); },
     send: ({ value }) => send(ui.view.current.live.n, value),
   };
   for (const type of ['pointerdown', 'touchend', 'click', 'keydown']) root.addEventListener(type, wakeSound, { capture: true, passive: true });
