@@ -4,6 +4,7 @@ import { CATALOG } from './catalog.js';
 import { SCREENS } from './screens.js';
 import { critter, flag, tintOf, TEAM_TINT, COUNT } from './critters.js';
 import { gameIcon, colorOf, icon } from './icons.js';
+import { qr } from './qr.js';
 import { play as playSound, wake as wakeSound, cues, ticks } from './sound.js';
 import confetti from './vendor/confetti.js';
 
@@ -20,6 +21,8 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     find: { people: 4, type: '', goal: 'rounds', target: { rounds: 5, points: 10 }, time: 0 }, touched: false,
     game: null, tab: 'room', rest: '', wheel: null, wheelSeen: 0, option: {}, who: 'last', prefill: startCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4),
   };
+  // A scanned code for another room wins over the seat this phone had before.
+  if (ui.prefill.length === 4 && seatOf() && seatOf().code !== ui.prefill) storage.set('seat', null);
   let timer = null, play = null, drawn = '', spot = '', stopped = false, asking = false, sureTimer = null, wake = null;
 
   root.classList.add('hub');
@@ -117,6 +120,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     return `${picker(S.goal, 'goal', f.goal, Object.entries(S.goals))}${stepper(S.target[f.goal], 'target', f.target[f.goal], 1, f.goal === 'points' ? 50 : 20, f.goal === 'points' ? S.ptsN(f.target.points) : S.roundsN(f.target.rounds))}`;
   }
 
+  const calm = (id) => !!CATALOG.find((g) => g.id === id)?.calm;
   const fits = () => { const f = ui.find; return CATALOG.filter((g) => f.people >= g.min && f.people <= g.max && (!f.type || g.type === f.type) && (!f.time || g.time <= f.time)); };
   const wheelIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff"/>${['#d8392c', '#0c68ab', '#0f7d4f', '#8a3ab0'].map((c, i) => `<path d="M12 12V3a9 9 0 0 1 9 9z" fill="${c}" transform="rotate(${i * 90} 12 12)"/>`).join('')}<circle cx="12" cy="12" r="2.500" fill="#fff"/></svg>`;
   function wheelView() {
@@ -156,9 +160,9 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     return `<header class="bar">${h.btn('back', S.back, 'plain')}${ui.view ? `<b>${S.room} ${ui.view.code}</b>` : ''}</header>
       <section class="cover">${gameIcon(g.id)}<div><h1>${t.name}</h1><p>${t.line}</p></div><p class="chips"><b>${S.types[g.type]}</b><b>${icon('time')}${S.secs(g.time)}</b><b>${icon('people')}${S.range(g.min, g.max)}</b></p></section>
       <section class="panel detail">${ui.view && g.type === 'team' ? teamsPanel() : ''}
-      ${ui.view && isHost() ? `${g.options ? picker(t.option, 'option', ui.option[g.id] ?? g.options[0], g.options.map((o) => [o, t.options[o]])) : ''}${targets()}
-        ${picker(S.penalty, 'who', ui.who, Object.entries(S.who))}
-        ${ui.who === 'none' ? '' : `<label class="line"><span>${S.penaltyWhat}</span><input id="${h.id('penalty')}" name="penalty" maxlength="60" placeholder="${S.penaltyHint}" value="${esc(storage.get('penalty') ?? '')}"></label>`}` : ''}
+      ${ui.view && isHost() ? `${g.options ? picker(t.option, 'option', ui.option[g.id] ?? g.options[0], g.options.map((o) => [o, t.options[o]])) : ''}${g.calm ? '' : targets()}
+        ${g.calm ? '' : picker(S.penalty, 'who', ui.who, Object.entries(S.who))}
+        ${g.calm || ui.who === 'none' ? '' : `<label class="line"><span>${S.penaltyWhat}</span><input id="${h.id('penalty')}" name="penalty" maxlength="60" placeholder="${S.penaltyHint}" value="${esc(storage.get('penalty') ?? '')}"></label>`}` : ''}
       <details class="more"${ui.view && isHost() ? '' : ' open'}><summary>${S.rules}</summary><ul class="rules">${t.rules.map((x) => `<li>${x}</li>`).join('')}</ul></details>
       ${ui.view && !isHost() ? `<p class="hint">${S.onlyHost}</p>` : ui.view ? `<div class="dock">${msg()}${n < g.min || n > g.max ? `<p>${S.roomHas(n)} ${S.errors.need_players}</p>` : ''}${h.btn('start', S.start, 'go wide', { id: g.id }, n < g.min || n > g.max ? 'disabled' : '')}</div>`
         : `${nameField()}<div class="dock">${msg()}${h.btn('create', S.createAndPlay, 'go wide')}</div>`}</section>`;
@@ -169,15 +173,17 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   function lobbyView() {
     const v = ui.view;
     if (ui.tab === 'games') return roomBar() + finder() + foot();
-    return `${roomBar()}<section class="lobby">${river}<p>${S.code}</p><p class="roomcode" aria-label="${[...v.code].join(' ')}">${[...v.code].map((c) => `<span aria-hidden="true">${c}</span>`).join('')}</p><p class="row center">${link(v.code) ? h.btn('invite', S.invite, 'dark') : ''}${h.btn('copy', S.copyCode, 'plain')}</p>
+    return `${roomBar()}<section class="lobby">${river}<p>${S.code}</p><p class="roomcode" aria-label="${[...v.code].join(' ')}">${[...v.code].map((c) => `<span aria-hidden="true">${c}</span>`).join('')}</p><p class="row center">${h.btn('qr', S.qr, 'dark')}${link(v.code) ? h.btn('invite', S.invite, 'plain') : h.btn('copy', S.copyCode, 'plain')}</p>
       <h2>${S.inRoom(here().length)}</h2><ul class="crowd">${here().map((p) => `<li${p.away ? ' class="away"' : ''}>${face(p.id)}<span>${esc(p.name)}</span><small>${tags(p)}</small></li>`).join('')}</ul>${isHost() ? h.btn('tab', S.pickGame, 'go wide', { v: 'games' }) : `<p class="wait">${S.waitHost}</p>`}
-      ${v.night.rounds ? `<details class="more"><summary>${S.night}</summary>${ranking(v.night.standings)}<h3>${S.played}</h3><ul class="played">${v.history.map((x) => `<li><strong>${G[x.gameId].name}</strong> ${esc(S.wins(x.winners.map(h.name).join(', '), x.rounds))}</li>`).join('')}</ul></details>` : ''}</section>
+      ${v.night.rounds ? `<details class="more"><summary>${S.night}</summary>${ranking(v.night.standings)}<h3>${S.played}</h3><ul class="played">${v.history.map((x) => `<li><strong>${G[x.gameId].name}</strong> ${esc(x.winners.length ? S.wins(x.winners.map(h.name).join(', '), x.rounds) : S.roundsN(x.rounds))}</li>`).join('')}</ul></details>` : ''}</section>
       ${foot()}`;
   }
 
   const medal = (n) => (n <= 3 ? icon(['gold', 'silver', 'bronze'][n - 1]) : '');
   function restView() {
     const v = ui.view, c = v.current, { last } = c, scr = SCREENS[c.gameId];
+    if (calm(c.gameId)) return `${roomBar()}<section class="panel">${scr.show(last.shown, h)}</section>
+      <div class="dock">${msg()}${isHost() ? `<p class="pair">${h.btn('do', S.finish, 'plain', { type: 'endGame' })}${h.btn('do', S.nextLap, 'go', { type: 'nextRound' })}</p>` : `<p class="hint">${S.waitNext}</p>`}</div>`;
     const mine = last.rows.find((r) => r.id === (last.teams ? h.myTeam : v.me)), hit = last.rows.filter((r) => r.penalty);
     const over = c.goal === 'points' ? c.standings[0].points >= c.target : c.played >= c.target;
     const same = last.rows.every((r) => r.place === 1), place = mine && S.place(mine.place, mine.last);
@@ -199,11 +205,18 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     return `${roomBar()}<div class="time"><i></i></div><section class="stage" data-game="${c.gameId}">${SCREENS[c.gameId].html(l, h)}</section><p class="done" data-done></p>`;
   }
 
+  function qrView() {
+    const v = ui.view, url = link(v.code);
+    return `<header class="bar"><b class="code">${v.code}</b><span>${S.qrInvite}</span>${h.btn('menu', S.close, 'plain')}</header><section class="panel scan">${qr(url ?? v.code, S.qr)}
+      <p class="roomcode" aria-label="${[...v.code].join(' ')}">${[...v.code].map((c) => `<span aria-hidden="true">${c}</span>`).join('')}</p><p>${url ? S.qrHow : S.qrDemo}</p>
+      <p class="pair">${url ? h.btn('invite', S.invite, 'dark') : ''}${h.btn('copy', S.copyCode, 'plain')}</p><p class="hint" role="status">${S.inRoom(here().length)}</p></section>`;
+  }
   function menuView() {
     const v = ui.view;
+    if (ui.menu === 'qr') return qrView();
     return `<header class="bar"><b class="code">${v.code}</b><span>${S.menu}</span>${h.btn('menu', S.close, 'plain')}</header><section class="panel"><h2>${S.inRoom(here().length)}</h2>
       <ul class="people">${here().map((p) => `<li${p.away ? ' class="away"' : ''}>${face(p.id)}<strong>${esc(p.name)}</strong><small>${tags(p)}</small>${isHost() && p.id !== v.me ? sure('kick', S.kick, { id: p.id }) : ''}</li>`).join('')}</ul>${msg()}
-      ${link(v.code) ? h.btn('invite', S.invite, 'dark wide') : h.btn('copy', S.copyCode, 'dark wide')}
+      ${h.btn('qr', S.qrInvite, 'dark wide')}
       ${h.btn('mute', S.sound(!storage.get('mute')), 'plain')}
       ${isHost() ? (v.current ? sure('endGame', S.stop) : '') : `${sure('claimHost', S.claim)}<p class="hint">${S.claimHint}</p>`}${sure('leave', S.leave)}</section>`;
   }
@@ -384,6 +397,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     rest({ v }) { ui.rest = v; draw(true); },
     closeWheel() { ui.wheel = null; ui.tab = 'games'; draw(true); },
     back() { ui.game = null; draw(true); },
+    qr() { ui.menu = 'qr'; ui.sure = null; drawMenu(); },
     menu() { ui.menu = !ui.menu; ui.sure = null; drawMenu(); },
     mute() { storage.set('mute', !storage.get('mute')); drawMenu(); sound('right'); },
     create: () => enter({ op: 'create' }),

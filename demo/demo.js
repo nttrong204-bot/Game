@@ -101,6 +101,7 @@ async function robot(p) {
   if (c.gameId === 'tap-so') { const ms = rand(16000, 32000); later(ms, () => send({ ms })); }
   if (c.gameId === 'gan-nhat') later(rand(5000, 11000), () => send(String(Math.max(1, Math.round(secret.answer * rand(.6, 1.5))))));
   if (c.gameId === 'doc-vi') { const i = d.pairs.findIndex((_, k) => d.picks[k] == null); p.busy = ''; if (i >= 0 && !p.wait) { p.wait = true; setTimeout(() => { p.wait = false; }, 1500); later(rand(700, 1300), () => send({ stage: d.stage, i, v: Math.round(Math.random()) })); } }
+  if (c.gameId === 'tam-su' && d.who === me) later(d.stage === 'draw' ? 1800 : rand(6000, 9000), () => send({ step: d.step, [d.stage === 'draw' ? 'draw' : 'next']: true }));
   if (c.gameId === 'that-thach') {
     const put = (more) => send({ step: d.step, ...more });
     if (d.stage === 'write') {

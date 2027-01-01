@@ -3,7 +3,7 @@ export const S = {
   app: 'Nhất Bét', // working name: change it here and in index.html
   tagline: 'Trò nhỏ trên điện thoại cho cả nhóm. Mỗi ván một phút, xong là biết ai nhất ai bét.',
   yourName: 'Tên của bạn', create: 'Tạo phòng mới', code: 'Mã phòng', join: 'Vào phòng', or: 'Đã có mã phòng',
-  room: 'Phòng', invite: 'Gửi link mời', copyCode: 'Chép mã phòng', copied: 'Đã chép', copyFail: (t) => `Gửi bạn bè: ${t}`,
+  room: 'Phòng', invite: 'Gửi link mời', qr: 'Mã QR', qrInvite: 'Mời bằng mã QR', qrHow: 'Mở camera điện thoại, đưa vào mã này rồi bấm vào link hiện ra.', qrDemo: 'Đây là bản xem trước nên quét mã chưa vào phòng được. Trên trang thật, quét bằng camera là vào.', copyCode: 'Chép mã phòng', copied: 'Đã chép', copyFail: (t) => `Gửi bạn bè: ${t}`,
   inRoom: (n) => `${n} người trong phòng`, you: 'bạn', host: 'chủ phòng', away: 'tắt máy', sound: (on) => `Âm thanh: ${on ? 'bật' : 'tắt'}`, waitHost: 'Chủ phòng sẽ chọn trò và bắt đầu.',
   findTitle: 'Tìm trò hợp nhóm', people: 'Số người', type: 'Kiểu chơi', time: 'Mỗi ván tối đa', any: 'Tất cả', anyTime: 'Bao lâu cũng được',
   types: { solo: 'Cá nhân', team: 'Chia đội', hosted: 'Board game' },
@@ -19,7 +19,7 @@ export const S = {
   oneEach: 'Dưới bốn người thì mỗi người là một đội.', bot: { b1: 'Máy Tí', b2: 'Máy Sửu', b3: 'Máy Dần' },
   team: { t0: 'Đội Đỏ', t1: 'Đội Xanh', t2: 'Đội Tím' },
   start: 'Bắt đầu', createAndPlay: 'Tạo phòng chơi trò này', onlyHost: 'Chủ phòng bấm bắt đầu khi mọi người đã sẵn sàng.', roomHas: (n) => `Phòng đang có ${n} người.`,
-  round: (n) => `Ván ${n}`, ready: 'Chuẩn bị', next: 'Ván tiếp theo', again: 'Chơi thêm một ván', finish: 'Đổi trò khác', waitNext: 'Chờ chủ phòng bắt đầu ván tiếp theo.',
+  round: (n) => `Ván ${n}`, ready: 'Chuẩn bị', next: 'Ván tiếp theo', nextLap: 'Thêm một vòng', again: 'Chơi thêm một ván', finish: 'Đổi trò khác', waitNext: 'Chờ chủ phòng bắt đầu ván tiếp theo.',
   doneCount: (a, b) => `${a} trên ${b} đã xong`, sitting: 'Bạn sẽ vào từ ván sau.', waitOthers: 'Xong. Chờ những người còn lại.',
   place: (p, last) => (p === 1 ? 'Nhất' : last ? 'Bét' : p === 2 ? 'Nhì' : p === 3 ? 'Ba' : `Hạng ${p}`),
   youWere: (p) => `Bạn về ${p.toLowerCase()}`, teamWas: (t, p) => `${t} về ${p.toLowerCase()}`, allSame: 'Cả nhóm hòa nhau', satOut: 'Bạn chưa chơi ván này', champion: (n) => `${n} vô địch`,
@@ -88,6 +88,12 @@ export const G = {
     total: (n) => `Cả phòng đã có ${n} câu`, readyN: (n, of) => `${n}/${of} người viết xong`, pickMine: 'Tới lượt bạn. Chọn đi!', pickTheirs: (n) => `${n} đang chọn`, left: (n) => (n ? `còn ${n} câu` : 'câu có sẵn'), next: (n) => `Tiếp theo: ${n}`,
     turn: (n) => `Lượt của ${n}`, yours: 'Lượt của bạn', own: 'Câu do một người trong phòng viết', stock: 'Câu có sẵn của ứng dụng', wait: 'Làm đi, mọi người sẽ chấm.', skip: 'Tôi bỏ qua', judge: 'Làm xong thì chấm', yes: 'Đạt', no: 'Chưa đạt', voted: (n, of) => `${n}/${of} người đã chấm`,
     got: (n) => `+${n} điểm`, zero: 'Không có điểm', points: (n) => `${n} điểm`, log: 'Các câu trong ván này',
+  },
+  'tam-su': {
+    name: 'Deep Talk', line: 'Lần lượt rút một lá, trả lời thật lòng và lắng nghe nhau.',
+    rules: ['Lần lượt từng người rút một lá bài. Cả phòng cùng thấy câu hỏi, người rút trả lời bằng lời.', 'Không có đúng sai, không tính điểm, không ai thắng hay thua.', 'Không muốn trả lời câu đó thì đổi lá khác, tối đa hai lần mỗi lượt.', 'Nói xong thì bấm Xong để tới người kế tiếp. Chủ phòng cũng có thể chuyển lượt.', 'Chọn Từ nhẹ tới sâu thì vòng đầu hỏi nhẹ nhàng, vòng sau gần hơn, từ vòng ba là những câu sâu.', 'Chuyện kể ở đây thì để lại ở đây.'],
+    option: 'Độ sâu', options: { mix: 'Từ nhẹ tới sâu', light: 'Nhẹ nhàng', close: 'Gần hơn', deep: 'Sâu' },
+    yours: 'Tới lượt bạn', turn: (n) => `Lượt của ${n}`, draw: 'Rút một lá', waiting: (n) => `${n} đang rút bài`, listen: 'Nghe xong, ai muốn hỏi thêm thì cứ hỏi.', done: 'Xong', swap: (n) => `Đổi lá khác (còn ${n})`, pass: 'Chuyển lượt', next: (n) => `Tiếp theo: ${n}`, lastOne: 'Lá cuối của vòng này', lap: 'Hết một vòng', thanks: 'Cảm ơn mọi người đã kể.', none: 'Vòng này chưa ai rút lá nào.',
   },
   'gian-diep': {
     name: 'Find the Spy', line: 'Ai cũng có một từ, riêng gián điệp có từ khác. Tìm ra người đó.',

@@ -17,4 +17,6 @@ const storage = {
 mount(document.getElementById('app'), {
   api, storage, code: location.hash.slice(1),
   link: (code) => `${location.origin}/#${code}`,
+  onView: () => { if (location.hash) history.replaceState(null, '', location.pathname); }, // in the room: a reload keeps the seat
 });
+addEventListener('hashchange', () => location.reload()); // another room's code was scanned

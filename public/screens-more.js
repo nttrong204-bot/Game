@@ -321,7 +321,27 @@ const thatThach = {
   note: (id, s) => G['that-thach'].points(s.log.find((l) => l.id === id)?.got ?? 0),
 };
 
+// --- Deep Talk ---
+const tamSu = {
+  poll: 1000,
+  key: ({ data: d }) => d.step,
+  html({ data: d }, h) {
+    const T = G['tam-su'], me = h.view.me, mine = d.who === me, n = (id) => h.esc(h.name(id));
+    const tap = (label, cls, value) => h.btn('send', label, cls, { value: { step: d.step, ...value } });
+    const title = `<div class="teller">${h.face(d.who)}<h2>${mine ? T.yours : T.turn(n(d.who))}</h2></div>`, next = `<p class="hint">${d.next ? T.next(n(d.next)) : T.lastOne}</p>`;
+    if (d.stage === 'draw') return `${title}${mine ? tap(`<b>${T.options[d.level]}</b><span>${T.draw}</span>`, 'deck', { draw: true }) : `<div class="deck"><b>${T.options[d.level]}</b><span>${T.waiting(n(d.who))}</span></div>`}${next}`;
+    const pass = h.view.hostId === me;
+    return `${title}<div class="talk is-${d.level}"><small>${T.options[d.level]}</small><p>${h.esc(d.card)}</p></div>${mine ? `${tap(T.done, 'go wide', { next: true })}${d.swaps ? tap(T.swap(d.swaps), 'link', { swap: true }) : ''}` : `<p>${T.listen}</p>${pass ? tap(T.pass, 'link', { next: true }) : ''}`}${next}`;
+  },
+  show(s, h) {
+    const T = G['tam-su'];
+    return `<h1>${T.lap}</h1>${s.log.length ? `<ul class="told">${s.log.map((l) => `<li>${h.face(l.id)}<div><strong>${h.esc(h.name(l.id))}</strong><span>${h.esc(l.text)}</span></div></li>`).join('')}</ul><p class="hint">${T.thanks}</p>` : `<p>${T.none}</p>`}`;
+  },
+  note: () => '',
+};
+
 export const MORE = {
+  'tam-su': tamSu,
   'that-thach': thatThach,
   'gian-diep': gianDiep,
   guessing, 'bat-song': batSong, 'color-hunt': colorHunt, 'khac-mau': khacMau, 'nho-day': nhoDay, 'tap-so': tapSo, 'gan-nhat': ganNhat, 'doc-vi': docVi };

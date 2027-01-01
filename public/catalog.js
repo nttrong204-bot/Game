@@ -1,8 +1,10 @@
 // What the finder needs to know about each game, in the order it is shown.
 // time = seconds for one round. test/room.test.mjs checks this against lib/games.
+// calm: nobody wins, so there is nothing to set about points or penalties.
 // options: what the host can choose before starting, the first one is the default.
 export const CATALOG = [
   { id: 'guessing', type: 'solo', min: 2, max: 12, time: 75, options: ['mix', 'artist', 'song', 'dish', 'film', 'game', 'animal', 'food', 'thing', 'vehicle', 'vietnam', 'world'] },
+  { id: 'tam-su', type: 'hosted', min: 2, max: 12, time: 600, calm: true, options: ['mix', 'light', 'close', 'deep'] },
   { id: 'bat-song', type: 'solo', min: 2, max: 12, time: 100 },
   { id: 'color-hunt', type: 'solo', min: 2, max: 12, time: 60 },
   { id: 'nhin-hinh', type: 'solo', min: 2, max: 12, time: 25 },
