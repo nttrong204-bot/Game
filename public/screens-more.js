@@ -243,5 +243,45 @@ const batSong = {
   },
 };
 
+// --- Gián Điệp ---
+const clueList = (clues, h) => (clues.length ? `<ul class="clues">${clues.map((c) => `<li><b>${h.esc(h.name(c.id))}</b> <span>${c.text ? h.esc(c.text) : `<em>${G['gian-diep'].spoken}</em>`}</span></li>`).join('')}</ul>` : '');
+const gianDiep = {
+  poll: 900,
+  key: ({ data: d }) => [d.step, d.mine].join(),
+  html({ data: d }, h) {
+    const T = G['gian-diep'], me = h.view.me, n = (id) => h.esc(h.name(id)), alive = d.alive.includes(me), clock = '<p class="clock" data-clock></p>';
+    const tap = (label, cls, value) => h.btn('send', label, cls, { value: { step: d.step, ...value } });
+    const peek = `<details class="peek"><summary>${T.peek}</summary><p class="big">${h.esc(d.word)}</p></details>`, dead = alive ? '' : `<p class="big">${T.dead}</p>`;
+    const clues = clueList(d.clues, h), lap = d.duel ? '' : `<p class="count-line">${T.lap(d.lap)}</p>`;
+    if (d.stage === 'word') return `<p class="ask">${T.yours}</p><p class="word">${h.esc(d.word)}</p><p>${T.keep}</p><p>${d.duel ? T.duel : T.spies(d.spies)}</p>${d.mine ? `<p class="big">${h.S.waitOthers}</p>` : tap(T.ok, 'go wide', {})}`;
+    if (d.stage === 'turn') {
+      const next = d.next[0] ? `<p class="hint">${T.next(n(d.next[0]))}</p>` : '';
+      if (d.speaker !== me) return `${lap}${h.face(d.speaker)}<h2>${T.turn(n(d.speaker))}</h2>${clock}${next}${dead}${clues}${peek}`;
+      return `${lap}<h2>${T.myTurn}</h2>${clock}<p>${T.say}</p><form data-form="clue" class="answer"><input id="${h.id('clue')}" name="clue" maxlength="40" aria-label="${T.type}" placeholder="${T.type}" autocomplete="off" enterkeyhint="send"><button class="go">${T.done}</button></form><p class="msg" data-msg role="status"></p>${clues}${peek}`;
+    }
+    if (d.stage === 'talk') return `${lap}<h2>${T.talk}</h2>${clock}${clues}${dead || (d.mine ? `<p class="big">${h.S.waitOthers}</p>` : `<p>${T.talkHint}</p>${tap(T.ready, 'go wide', {})}`)}<p data-tapped></p>${peek}`;
+    if (d.stage === 'vote' && d.duel) return `<h2>${T.duelVote}</h2>${clock}${clues}${d.mine ? `<p class="big">${T[d.mine]}</p><p>${h.S.waitOthers}</p>` : `<div class="pair">${tap(T.same, 'yes', { who: 'same' })}${tap(T.diff, 'go', { who: 'diff' })}</div>`}${peek}`;
+    if (d.stage === 'vote') return `${lap}<h2>${T.vote}</h2>${clock}${dead || `<div class="names">${d.alive.filter((id) => id !== me).map((id) => h.btn('send', `${h.face(id)}<span>${n(id)}</span>`, 'person', { value: { step: d.step, who: id } }, `aria-pressed="${d.mine === id}"`)).join('')}</div>`}<p data-tapped></p>${clues}${peek}`;
+    const spy = d.gone.find((g) => g.id === d.out)?.spy;
+    return `${d.out ? `<div class="fell">${h.face(d.out)}<h2>${T.out(n(d.out), spy)}</h2></div>` : `<h2>${T.noOut}</h2>${d.stale === 1 ? `<p>${T.stale}</p>` : ''}`}<ul>${Object.entries(d.tally).map(([a, b]) => `<li>${T.voteLine(n(a), n(b))}</li>`).join('')}</ul>${dead}`;
+  },
+  start({ el, live }) {
+    const T = G['gian-diep'], end = performance.now() + live.data.turnEndsIn;
+    const show = () => { const c = el.querySelector('[data-clock]'); if (c) c.textContent = Math.max(0, Math.ceil((end - performance.now()) / 1000)); };
+    show();
+    const t = setInterval(show, 250);
+    return {
+      update(l) { const p = el.querySelector('[data-tapped]'); if (p) p.textContent = (l.data.stage === 'vote' ? T.voted : T.readyN)(l.data.tapped, l.data.alive.length); },
+      stop: () => clearInterval(t),
+    };
+  },
+  show(s, h) {
+    const T = G['gian-diep'], e = h.esc;
+    return `${s.duel ? `<p class="big">${s.spies.length ? T.wasDiff(e(s.common), e(s.odd)) : T.wasSame(e(s.common))}</p>` : `<p class="big">${T.wins[s.winner] ?? ''}</p><p>${T.word(e(s.common))}</p><p>${T.odd(e(s.odd))}</p>`}${s.clues.length ? `<details><summary>${T.clues}</summary>${clueList(s.clues, h)}</details>` : ''}`;
+  },
+  note: (id, s, h) => (s.duel ? G['gian-diep'].guessed(s.votes[id]) ?? h.S.noAnswer : G['gian-diep'][s.spies.includes(id) ? 'spy' : 'civil']),
+};
+
 export const MORE = {
+  'gian-diep': gianDiep,
   guessing, 'bat-song': batSong, 'color-hunt': colorHunt, 'khac-mau': khacMau, 'nho-day': nhoDay, 'tap-so': tapSo, 'gan-nhat': ganNhat, 'doc-vi': docVi };

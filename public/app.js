@@ -171,7 +171,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       main.querySelectorAll('details').forEach((d, k) => { if (k in open) d.open = open[k]; });
     }
     // A redraw inside the same round, or the same page, keeps its place.
-    const now = key.startsWith('play.') ? ['play', l.n, l.data.stage, l.data.night].join() : key;
+    const now = key.startsWith('play.') ? ['play', l.n, l.data.stage, l.data.night, l.data.step].join() : key;
     root.scrollTop = now === spot ? top : 0;
     spot = now;
     drawn = key;
@@ -306,7 +306,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     e.preventDefault();
     const form = e.target, kind = form.dataset.form, data = Object.fromEntries(new FormData(form));
     if (kind === 'join') return enter({ op: 'join', code: data.code });
-    if (kind === 'clue') return send(ui.view.current.live.n, { stage: 'clue', clue: data.clue });
+    if (kind === 'clue') return send(ui.view.current.live.n, { stage: 'clue', step: ui.view.current.live.data.step, clue: data.clue });
     if (kind === 'facts') return send(ui.view.current.live.n, { yes: [data.yes0, data.yes1, data.yes2], no: [data.no0, data.no1] });
     if (kind === 'answer' && data.answer.trim()) { const ok = await send(ui.view.current.live.n, data.answer); if (!ok) form.querySelector('input')?.select(); }
   });

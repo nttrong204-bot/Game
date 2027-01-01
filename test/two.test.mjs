@@ -8,6 +8,7 @@ import { GAMES } from '../lib/games/index.js';
 import { COLORS } from '../data/colors.js';
 import { NUMBERS } from '../data/numbers.js';
 import { PAIRS } from '../data/pairs.js';
+import { SPY_WORDS } from '../data/spy-words.js';
 
 async function table(n = 2) {
   const time = { now: 1e12 }, store = memoryStore(), s = createService(store, { clock: () => time.now });
@@ -24,7 +25,7 @@ const places = (v) => v.current.last.rows.map((r) => [r.id, r.place]);
 test('every game starts and ends with two people', async () => {
   for (const [id, game] of Object.entries(GAMES)) {
     assert.equal(game.min, 2, id);
-    if (id === 'ma-soi' || id === 'doan-chu') continue; // below
+    if (['ma-soi', 'doan-chu', 'gian-diep'].includes(id)) continue; // below
     const t = await table();
     await t.start(id);
     assert.ok((await t.see(0)).current.live.data, id);
@@ -120,6 +121,73 @@ test('Ma Sói with two people: the app plays three villagers and every game ends
     assert.ok(['village', 'wolves'].includes(v.current.last.shown.winner));
     assert.deepEqual(v.current.last.rows.map((r) => r.id).sort(), [...t.ids].sort());
   }
+});
+
+test('Gián Điệp: word pairs are well formed', () => {
+  const all = SPY_WORDS.flat();
+  assert.ok(SPY_WORDS.length >= 60 && SPY_WORDS.every((p) => p.length === 2 && p.every((w) => w && w.length <= 20)));
+  assert.equal(new Set(all).size, all.length);
+});
+
+test('Gián Điệp: nobody learns who the spy is, clues go in turn, the vote decides', async () => {
+  for (const [n, catchSpy] of [[3, true], [3, false], [5, true], [7, true], [7, false]]) {
+    const t = await table(n); await t.start('gian-diep');
+    let d = await t.data(); const spies = [...d.spies], { common, odd } = d;
+    assert.equal(spies.length, n >= 7 ? 2 : 1);
+    const at = (id) => t.ids.indexOf(id), put = async (id, more = {}) => t.send(at(id), { step: (await t.data()).step, ...more });
+    for (const id of t.ids) {
+      const v = (await t.see(at(id))).current.live.data, text = JSON.stringify(v);
+      assert.equal(v.word, spies.includes(id) ? odd : common);
+      assert.ok(!text.includes(`"${spies.includes(id) ? common : odd}"`)); assert.equal(v.spies, spies.length);
+    }
+    for (const id of t.ids) await put(id);
+    let guard = 0;
+    while ((await t.see(0)).current.live && guard++ < 20) {
+      for (d = await t.data(); d.stage === 'turn'; d = await t.data()) {
+        const other = d.alive.find((id) => id !== d.speaker);
+        await assert.rejects(put(other, { clue: 'chen ngang' }), { code: 'too_late' });
+        await assert.rejects(put(d.speaker, { clue: `là ${(spies.includes(d.speaker) ? odd : common).toUpperCase()} đó` }), { code: 'clue_word' });
+        await put(d.speaker, { clue: 'ngon' });
+      }
+      assert.equal(d.stage, 'talk'); for (const id of d.alive) await put(id);
+      d = await t.data(); assert.equal(d.stage, 'vote');
+      const goal = d.alive.find((id) => spies.includes(id) === catchSpy), spare = d.alive.find((id) => id !== goal);
+      await assert.rejects(put(goal, { who: goal }), { code: 'bad_action' });
+      for (const id of d.alive) await put(id, { who: id === goal ? spare : goal });
+      const v = (await t.see(0)).current.live.data; assert.equal(v.out, goal); assert.equal(v.gone.at(-1).spy, catchSpy);
+      await assert.rejects(put(goal, { who: spare }), { code: 'too_late' });
+      t.time.now += 8000;
+    }
+    const last = (await t.see(0)).current.last;
+    assert.equal(last.shown.winner, catchSpy ? 'village' : 'spies');
+    for (const r of last.rows) assert.equal(r.place === 1, spies.includes(r.id) !== catchSpy);
+  }
+});
+
+test('Gián Điệp: idle phones, ties and a spy who leaves all end the game', async () => {
+  let t = await table(4); await t.start('gian-diep');
+  for (let i = 0; i < 60 && (await t.see(0)).current.live; i++) t.time.now += 30000;
+  assert.equal((await t.see(0)).current.last.shown.winner, 'spies');
+  t = await table(5); await t.start('gian-diep');
+  const spy = t.ids.indexOf((await t.data()).spies[0]), stay = spy ? 0 : 1;
+  await t.go(spy, { type: 'leave' }); t.time.now += 20000;
+  assert.equal((await t.see(stay)).current.last.shown.winner, 'village');
+});
+
+test('Gián Điệp with two people: same word or not, right and fast wins', async () => {
+  const kinds = new Set();
+  for (let k = 0; k < 24; k++) {
+    const t = await table(); await t.start('gian-diep');
+    let d = await t.data(); const truth = d.spies.length ? 'diff' : 'same', wrong = truth === 'same' ? 'diff' : 'same'; kinds.add(truth);
+    assert.ok(!('spies' in (await t.see(0)).current.live.data) || (await t.see(0)).current.live.data.spies === null);
+    for (const i of [0, 1]) await t.send(i, { step: d.step });
+    for (let c = 0; c < 4; c++) { d = await t.data(); assert.equal(d.stage, 'turn'); await t.send(t.ids.indexOf(d.speaker), { step: d.step, clue: '' }); }
+    d = await t.data(); assert.equal(d.stage, 'vote');
+    t.time.now += 1000; await t.send(1, { step: d.step, who: truth }); t.time.now += 1000; await t.send(0, { step: d.step, who: k % 2 ? truth : wrong });
+    const { rows, shown } = (await t.see(0)).current.last;
+    assert.deepEqual(rows.map((r) => [r.id, r.place]), [[t.ids[1], 1], [t.ids[0], 2]]); assert.equal(shown.clues.length, 4);
+  }
+  assert.equal(kinds.size, 2);
 });
 
 test('Color Hunt: closest colour wins, best photo counts, photos are private until the end and then dropped', async () => {

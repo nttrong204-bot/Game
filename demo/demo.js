@@ -59,13 +59,14 @@ function fakePhoto(rgb) {
   c.fillStyle = `rgb(${rgb})`; c.beginPath(); c.arc(60, 60, 42, 0, 7); c.fill();
   return cv.toDataURL('image/jpeg', .7);
 }
+const VAGUE = ['ai cũng biết', 'mình mới gặp tuần trước', 'ở nhà mình cũng có', 'nhiều người thích', 'hồi nhỏ hay thấy', 'nghĩ tới là vui', 'cuối tuần hay gặp', 'mỗi người một kiểu', 'có thứ giống vậy', 'không rẻ lắm', 'mẹ mình hay nhắc', 'trên mạng đầy', 'nhìn là nhận ra', 'miền nào cũng có'];
 async function robot(p) {
   const v = p.app.view, c = v?.current, live = c?.live;
   if (!live) { p.busy = ''; return; }
   if (c.gameId === 've-doan' && live.phase === 'ready') return stageDrawing(live);
   if (live.phase !== 'play' || !live.playing) return;
   const d = live.data, me = v.me, seat = p.storage.get('seat');
-  const key = [c.gameId, live.n, v.step, d.stage, d.team, d.on, d.k, d.night, JSON.stringify(d.packPicks ?? 0)].join();
+  const key = [c.gameId, live.n, v.step, d.stage, d.team, d.on, d.k, d.night, d.step, JSON.stringify(d.packPicks ?? 0)].join();
   if (p.busy === key) return; p.busy = key;
   const send = (value) => (auto.checked ? api({ op: 'act', ...seat, action: { type: 'input', n: live.n, value } }) : Promise.reject());
   const secret = (await store.get(code)).state.current?.live?.data ?? {};
@@ -95,6 +96,12 @@ async function robot(p) {
   if (c.gameId === 'tap-so') { const ms = rand(16000, 32000); later(ms, () => send({ ms })); }
   if (c.gameId === 'gan-nhat') later(rand(5000, 15000), () => send(String(Math.max(1, Math.round(secret.answer * rand(.6, 1.5))))));
   if (c.gameId === 'doc-vi') { const i = d.pairs.findIndex((_, k) => d.picks[k] == null); p.busy = ''; if (i >= 0 && !p.wait) { p.wait = true; setTimeout(() => { p.wait = false; }, 1500); later(rand(700, 1300), () => send({ stage: d.stage, i, v: Math.round(Math.random()) })); } }
+  if (c.gameId === 'gian-diep' && d.alive.includes(me)) {
+    const any = (list) => list[Math.floor(Math.random() * list.length)], put = (more) => () => send({ step: d.step, ...more });
+    if (d.stage === 'word' || d.stage === 'talk') later(rand(2500, 8000), put({}));
+    if (d.stage === 'turn' && d.speaker === me) later(rand(3000, 6000), put({ clue: any(VAGUE.filter((t) => !d.clues.some((x) => x.text === t))) }));
+    if (d.stage === 'vote') later(rand(2500, 8000), put({ who: d.duel ? any(['same', 'diff']) : secret.spies.some((id) => id !== me && d.alive.includes(id)) && Math.random() < .5 ? secret.spies.find((id) => id !== me && d.alive.includes(id)) : any(d.alive.filter((id) => id !== me)) }));
+  }
   if (c.gameId === 'ma-soi' && d.alive.includes(me)) {
     const stage = d.stage + d.night, others = d.alive.filter((id) => id !== me && !d.pack?.includes(id)), any = (list) => list[Math.floor(Math.random() * list.length)];
     const packPick = Object.values(d.packPicks ?? {}).find(Boolean); // wolves follow each other
