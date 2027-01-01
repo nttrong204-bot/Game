@@ -4,7 +4,7 @@ export const S = {
   tagline: 'Trò nhỏ trên điện thoại cho cả nhóm. Mỗi ván một phút, xong là biết ai nhất ai bét.',
   yourName: 'Tên của bạn', create: 'Tạo phòng mới', code: 'Mã phòng', join: 'Vào phòng', or: 'Đã có mã phòng',
   room: 'Phòng', invite: 'Gửi link mời', copyCode: 'Chép mã phòng', copied: 'Đã chép', copyFail: (t) => `Gửi bạn bè: ${t}`,
-  inRoom: (n) => `${n} người trong phòng`, you: 'bạn', host: 'chủ phòng', waitHost: 'Chủ phòng sẽ chọn trò và bắt đầu.',
+  inRoom: (n) => `${n} người trong phòng`, you: 'bạn', host: 'chủ phòng', away: 'tắt máy', waitHost: 'Chủ phòng sẽ chọn trò và bắt đầu.',
   findTitle: 'Tìm trò hợp nhóm', people: 'Số người', type: 'Kiểu chơi', time: 'Mỗi ván tối đa', any: 'Tất cả', anyTime: 'Bao lâu cũng được',
   types: { solo: 'Cá nhân', team: 'Chia đội', hosted: 'Board game' },
   typeHint: { solo: 'Mỗi người tự đấu với tất cả.', team: 'Hai hoặc ba đội đấu với nhau.', hosted: 'Cả nhóm chơi chung, ứng dụng làm quản trò.' },
@@ -29,7 +29,7 @@ export const S = {
   menu: 'Phòng này', close: 'Đóng', kick: 'Mời ra', claim: 'Nhận làm chủ phòng', claimHint: 'Dùng khi chủ phòng mất mạng hoặc hết pin.', stop: 'Dừng trò này', leave: 'Rời phòng', confirm: 'Bấm lần nữa để chắc chắn',
   offline: 'Mất kết nối, đang thử lại…', loading: 'Đang vào phòng…', send: 'Gửi', noAnswer: 'chưa trả lời', sec: (ms) => `${(ms / 1000).toFixed(2).replace('.', ',')} giây`,
   errors: {
-    no_room: 'Không tìm thấy phòng này. Kiểm tra lại mã.', name: 'Nhập tên của bạn đã.', name_taken: 'Tên này có người dùng rồi. Chọn tên khác.', full: 'Phòng đã đủ 12 người.',
+    no_room: 'Không tìm thấy phòng này. Kiểm tra lại mã.', name: 'Nhập tên của bạn đã.', name_taken: 'Tên này có người dùng rồi. Nếu là bạn, tắt máy cũ rồi thử lại sau một phút.', full: 'Phòng đã đủ 12 người.',
     no_seat: 'Bạn không còn ở trong phòng này.', host_only: 'Chỉ chủ phòng làm được việc này.', too_late: 'Chậm mất rồi.', need_players: 'Chưa đủ người cho trò này.', teams_small: 'Mỗi đội cần ít nhất hai người.',
     next_round: 'Bạn sẽ vào từ ván sau.', guess_wrong: 'Chưa đúng, thử lại.', guard_twice: 'Không được bảo vệ một người hai đêm liền.', draw_full: 'Hết mực rồi. Xóa bớt để vẽ tiếp.', facts_missing: 'Viết đủ ba điều thật và hai điều bịa đã.',
     clue: 'Viết một gợi ý đã.', clue_number: 'Gợi ý không được có số.', clue_word: 'Đừng ghi chính từ của bạn.', prompt: 'Viết một câu đã.', prompt_out: 'Hết câu gợi ý rồi, tự nghĩ một câu nhé.', prompt_full: 'Mỗi loại tối đa 10 câu thôi.', prompt_twice: 'Bạn đã viết câu này rồi.',
@@ -48,13 +48,13 @@ export const G = {
   'doan-chu': {
     name: 'Word Rush', line: 'Cả đội gợi ý, một người đoán, càng nhiều càng tốt.',
     rules: ['Từng đội chơi 30 giây. Máy của người đoán giấu từ, các máy khác đều thấy.', 'Đồng đội gợi ý bằng lời, không được nói từ đó.', 'Đoán đúng thì đồng đội bấm Đúng. Khó quá thì bấm Bỏ qua.', 'Đội đoán đúng nhiều từ hơn thắng ván. Ván sau đổi người đoán.', 'Chơi 2 hoặc 3 người: lần lượt từng người đoán, những người còn lại gợi ý.'],
-    youGuess: 'Bạn là người đoán', guesser: (n) => `${n} là người đoán`, go: 'Bắt đầu 30 giây', wait: 'Chờ người đoán bấm bắt đầu.', listen: 'Nghe đồng đội gợi ý và nói to đáp án.',
+    youGuess: 'Bạn là người đoán', guesser: (n) => `${n} là người đoán`, go: 'Bắt đầu 30 giây', wait: 'Chờ người đoán bấm bắt đầu. Quá 45 giây thì máy tự chạy.', listen: 'Nghe đồng đội gợi ý và nói to đáp án.',
     clue: 'Gợi ý cho đồng đội, đừng nói từ này', watch: 'Đội bạn đang nghỉ. Để ý xem có ai phạm luật không.', hit: 'Đúng', skip: 'Bỏ qua', hits: (n) => `${n} từ đúng`,
   },
   'that-bia': {
     name: '3 True 2 Lies', line: 'Đoán xem điều nào thật, điều nào bịa, và là của ai.',
-    rules: ['Mỗi người viết ba điều thật và hai điều bịa về mình. Hết câu mới thì viết tiếp.', 'Đội bạn thấy năm câu của đội khác, đã trộn và giấu tên.', 'Đoán đúng thật hay bịa được 1 điểm. Đoán đúng là của ai được thêm 2 điểm.', 'Cả đội dùng chung một bảng trả lời, ai bấm cũng được. Đội nhiều điểm hơn thắng ván.', 'Chơi 2 hoặc 3 người: mỗi người tự đoán chuyện của một người khác, chỉ tính thật hay bịa.'],
-    write: 'Viết về bạn', yes: 'Điều thật', no: 'Điều bịa', yesHint: 'Ví dụ: tôi từng ngủ quên ở sân bay', noHint: 'Bịa sao cho dễ tin', save: 'Xong', skip: 'Bỏ qua, chỉ chơi đoán', wrote: (a, b) => `${a} trên ${b} người đã viết`, privacy: 'Chưa ai thấy bạn viết gì. Tên chỉ hiện khi lật đáp án, và tất cả bị xóa cùng phòng.',
+    rules: ['Mỗi người viết ba điều thật và hai điều bịa về mình. Hết câu mới thì viết tiếp.', 'Đội bạn thấy năm câu của đội khác, đã trộn và giấu tên.', 'Đoán đúng thật hay bịa được 1 điểm. Đoán đúng là của ai được thêm 2 điểm.', 'Cả đội dùng chung một bảng trả lời, ai bấm cũng được. Đội nhiều điểm hơn thắng ván.', 'Chơi 2 hoặc 3 người: mỗi người tự đoán chuyện của một người khác, chỉ tính thật hay bịa. Ai không viết thì người đoán được luôn 5 điểm.'],
+    write: 'Viết về bạn', yes: 'Điều thật', no: 'Điều bịa', yesHint: 'Ví dụ: tôi từng ngủ quên ở sân bay', noHint: 'Bịa sao cho dễ tin', save: 'Xong', skip: 'Bỏ qua, chỉ chơi đoán', skipAlone: 'Bỏ qua, đối thủ được 5 điểm', free: (n) => `Thiếu ${n} câu chưa viết, người đoán được luôn ${n} điểm.`, wrote: (a, b) => `${a} trên ${b} người đã viết`, privacy: 'Chưa ai thấy bạn viết gì. Tên chỉ hiện khi lật đáp án, và tất cả bị xóa cùng phòng.',
     about: (t) => `Chuyện của ${t}`, truth: 'Thật', lie: 'Bịa', whose: 'Của ai?', done: 'Chốt đáp án', score: (n) => `${n} điểm đoán`,
   },
   'co-bay': {

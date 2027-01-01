@@ -136,9 +136,9 @@ const nhoDay = {
 const tapSo = {
   key: (live) => !!live.mine,
   html: (live, h) => (live.mine ? `<p class="big">${h.S.sec(live.mine.ms)}</p>` : `<p class="big" data-next>${G['tap-so'].next(1)}</p><div class="cells">${live.data.cells.map((n) => `<button type="button" data-n="${n}">${n}</button>`).join('')}</div>`),
-  start({ el, send }) {
+  start({ el, h, send }) {
     const box = el.querySelector('.cells'); if (!box) return;
-    const t0 = performance.now(); let next = 1;
+    const t0 = h.begun('tap'); let next = 1;
     const tap = (b, e) => {
       if (!b || +b.dataset.n !== next) return;
       b.classList.add('gone'); next += 1;

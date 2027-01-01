@@ -22,11 +22,12 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   let timer = null, play = null, drawn = '', spot = '', stopped = false, asking = false, sureTimer = null, wake = null;
 
   root.classList.add('hub');
-  root.innerHTML = '<main></main><p class="toast" role="status" hidden></p>';
-  const main = root.firstChild, toast = root.lastChild;
+  root.innerHTML = '<div class="over" hidden><div class="menu" role="dialog" aria-modal="true" aria-label="' + S.menu + '"></div></div><main></main><p class="toast" role="status" hidden></p>';
+  const [over, main, toast] = root.children, menu = over.firstChild;
 
   // --- helpers for markup ---
   const values = new Map(); let nextValue = 0;
+  const forgetButtons = (area) => area.querySelectorAll('[data-v]').forEach((b) => values.delete(b.dataset.v));
   const h = {
     S, esc, id: (n) => `${uid}-${n}`,
     btn(act, label, cls = '', data = {}, extra = '') {
@@ -36,6 +37,12 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     // A team of one goes by its member's name. Players the app adds itself are b1, b2, ...
     name: (id) => { const one = alone(id); return one ? h.name(one) : S.team[id] ?? S.bot[id] ?? ui.view?.players.find((p) => p.id === id)?.name ?? ''; },
     face: (id) => face(id),
+    // When this phone first showed this round, so that loading the page again does not restart its clock.
+    begun(what) {
+      const v = ui.view, key = [v.code, v.step, v.current.live.n, what].join('.'), old = storage.get('begun');
+      if (old?.key !== key) storage.set('begun', { key, at: Date.now() });
+      return performance.now() - Math.max(0, old?.key === key ? Date.now() - old.at : 0);
+    },
     get view() { return ui.view; },
     get myTeam() { return ui.view?.current?.last?.teams && Object.keys(ui.view.current.last.teams).find((t) => ui.view.current.last.teams[t].includes(ui.view.me)); },
   };
@@ -46,6 +53,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   const face = (id) => (alone(id) ? critter(looks(alone(id))) : id in TEAM_TINT ? flag(id) : critter(looks(id)));
   const isHost = () => ui.view?.hostId === ui.view?.me;
   const here = () => ui.view.players.filter((p) => !p.left);
+  const tags = (p) => [p.id === ui.view.me && S.you, p.id === ui.view.hostId && S.host, p.away && S.away].filter(Boolean).join(', ');
   const err = (e) => S.errors[e?.code] ?? S.errors.other;
   const msg = () => `<p class="msg" data-msg role="status">${esc(ui.msg)}</p>`;
   const sure = (act, label, data) => h.btn(act, ui.sure === act + (data?.id ?? '') ? S.confirm : label, 'plain', { ...data, sure: act + (data?.id ?? '') });
@@ -156,7 +164,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const v = ui.view;
     if (ui.tab === 'games') return roomBar() + finder() + foot();
     return `${roomBar()}<section class="lobby">${river}<p>${S.code}</p><p class="roomcode" aria-label="${[...v.code].join(' ')}">${[...v.code].map((c) => `<span aria-hidden="true">${c}</span>`).join('')}</p><p class="row center">${link(v.code) ? h.btn('invite', S.invite, 'dark') : ''}${h.btn('copy', S.copyCode, 'plain')}</p>
-      <h2>${S.inRoom(here().length)}</h2><ul class="crowd">${here().map((p) => `<li>${face(p.id)}<span>${esc(p.name)}</span><small>${[p.id === v.me && S.you, p.id === v.hostId && S.host].filter(Boolean).join(', ')}</small></li>`).join('')}</ul>${isHost() ? h.btn('tab', S.pickGame, 'go wide', { v: 'games' }) : `<p class="wait">${S.waitHost}</p>`}
+      <h2>${S.inRoom(here().length)}</h2><ul class="crowd">${here().map((p) => `<li${p.away ? ' class="away"' : ''}>${face(p.id)}<span>${esc(p.name)}</span><small>${tags(p)}</small></li>`).join('')}</ul>${isHost() ? h.btn('tab', S.pickGame, 'go wide', { v: 'games' }) : `<p class="wait">${S.waitHost}</p>`}
       ${v.night.rounds ? `<details class="more"><summary>${S.night}</summary>${ranking(v.night.standings)}<h3>${S.played}</h3><ul class="played">${v.history.map((x) => `<li><strong>${G[x.gameId].name}</strong> ${esc(S.wins(x.winners.map(h.name).join(', '), x.rounds))}</li>`).join('')}</ul></details>` : ''}</section>
       ${foot()}`;
   }
@@ -169,11 +177,11 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const same = last.rows.every((r) => r.place === 1), place = mine && S.place(mine.place, mine.last);
     const won = mine?.place === 1 && !same;
     const champs = c.standings.filter((r) => r.rank === 1).map((r) => h.name(r.id)).join(', ');
-    const tab = ui.rest || (over ? 'board' : 'round');
+    const tab = ui.rest || 'round'; // the answers first, also after the last round
     const round = () => `<section class="panel">${scr.show(last.shown, h)}<ol class="round">${last.rows.map((r) => `<li class="${r.penalty ? 'hit' : ''}"><b>${same || r.last ? '' : medal(r.place)}<span>${S.place(r.place, r.last)}</span></b>${face(r.id)}<div><strong>${esc(h.name(r.id))}</strong><small>${esc(scr.note(r.id, last.shown, h))}</small></div><em>${S.plus(r.points)}</em></li>`).join('')}</ol>
       ${hit.length && c.who !== 'none' ? `<p class="fineall"><b>${esc(c.penalty || S.penaltyDefault)}</b>: ${esc(hit.map((r) => h.name(r.id)).join(', '))}</p>` : ''}</section>`;
     const board = () => `<section class="stand">${over ? `<h2>${esc(S.champion(champs))}</h2>` : ''}${podium(c.standings)}${ranking(c.standings, { teams: last.teams })}<p class="hint">${c.goal === 'points' ? S.goalPoints(c.target) : S.goalRounds(c.played, c.target)}. ${S.how}</p></section>`;
-    return `${roomBar()}<section class="verdict ${won ? 'win' : mine?.penalty && !same ? 'lose' : ''}">${mine ? `<div class="star">${face(mine.id)}</div>` : ''}<div><p>${S.result(c.played)}</p><h1>${!mine ? S.satOut : same ? S.allSame : last.teams?.[mine.id].length > 1 ? S.teamWas(h.name(mine.id), place) : S.youWere(place)}</h1>${mine?.penalty ? `<p class="fine">${esc(c.penalty || S.penaltyDefault)}</p>` : ''}</div></section>
+    return `${roomBar()}<section class="verdict ${won ? 'win' : mine?.penalty && !same ? 'lose' : ''}">${mine ? `<div class="star">${face(mine.id)}</div>` : ''}<div><p>${S.result(c.played)}${over ? `. ${esc(S.champion(champs))}` : ''}</p><h1>${!mine ? S.satOut : same ? S.allSame : last.teams?.[mine.id].length > 1 ? S.teamWas(h.name(mine.id), place) : S.youWere(place)}</h1>${mine?.penalty ? `<p class="fine">${esc(c.penalty || S.penaltyDefault)}</p>` : ''}</div></section>
       ${tabs('rest', tab, [['round', S.thisRound], ['board', S.board]], 'tabs two-tabs')}${tab === 'round' ? round() : board()}
       <div class="dock">${msg()}${isHost() ? `<p class="pair">${h.btn('do', over ? S.again : S.finish, 'plain', { type: over ? 'nextRound' : 'endGame' })}${h.btn('do', over ? S.finish : S.next, 'go', { type: over ? 'endGame' : 'nextRound' })}</p>` : `<p class="hint">${S.waitNext}</p>`}</div>`;
   }
@@ -188,7 +196,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   function menuView() {
     const v = ui.view;
     return `<header class="bar"><b class="code">${v.code}</b><span>${S.menu}</span>${h.btn('menu', S.close, 'plain')}</header><section class="panel"><h2>${S.inRoom(here().length)}</h2>
-      <ul class="people">${here().map((p) => `<li>${face(p.id)}<strong>${esc(p.name)}</strong><small>${[p.id === v.me && S.you, p.id === v.hostId && S.host].filter(Boolean).join(', ')}</small>${isHost() && p.id !== v.me ? sure('kick', S.kick, { id: p.id }) : ''}</li>`).join('')}</ul>${msg()}
+      <ul class="people">${here().map((p) => `<li${p.away ? ' class="away"' : ''}>${face(p.id)}<strong>${esc(p.name)}</strong><small>${tags(p)}</small>${isHost() && p.id !== v.me ? sure('kick', S.kick, { id: p.id }) : ''}</li>`).join('')}</ul>${msg()}
       ${link(v.code) ? h.btn('invite', S.invite, 'dark wide') : h.btn('copy', S.copyCode, 'dark wide')}
       ${isHost() ? (v.current ? sure('endGame', S.stop) : '') : `${sure('claimHost', S.claim)}<p class="hint">${S.claimHint}</p>`}${sure('leave', S.leave)}</section>`;
   }
@@ -206,14 +214,23 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   function pageKey() {
     const c = ui.view?.current, l = c?.live;
     if (!ui.view) return seatOf() ? 'loading' : ui.game ? 'game' : ui.wheel ? 'wheel.' + ui.wheel.n : 'home.' + ui.tab;
-    if (ui.menu) return 'menu';
     if (l?.phase === 'play' && l.playing) return `play.${c.gameId}.${l.n}.${SCREENS[c.gameId].key?.(l, ui.view.me) ?? ''}`;
     if (l) return `${l.phase}.${l.n}`;
     return c ? 'rest.' + c.played : ui.game ? 'game' : ui.wheel ? 'wheel.' + ui.wheel.n : 'lobby.' + ui.tab;
   }
-  function draw(force) {
+  // The menu lies over the page, so a round goes on underneath and keeps its clock and typed words.
+  function drawMenu() {
+    const was = !over.hidden, now = !!(ui.menu && ui.view);
+    forgetButtons(menu);
+    menu.innerHTML = now ? menuView() : '';
+    over.hidden = !now; main.inert = now; root.classList.toggle('covered', now);
+    if (now && !was) menu.querySelector('[data-act=menu]').focus({ preventScroll: true });
+    if (was && !now) main.querySelector('[data-act=menu]')?.focus({ preventScroll: true });
+  }
+  function draw(force) { drawMain(force); drawMenu(); ui.msg = ''; }
+  function drawMain(force) {
     const key = pageKey(), l = ui.view?.current?.live;
-    if (!key.startsWith('rest.') && key !== 'menu') ui.rest = '';
+    if (!key.startsWith('rest.')) ui.rest = '';
     if (!force && key === drawn && key.startsWith('play.')) return patch(l);
     if (play?.stop) play.stop();
     play = null;
@@ -221,15 +238,17 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const fields = new Map([...main.querySelectorAll('input:not([type=file])')].map((i) => [i.id, [i.value, i === document.activeElement, i.selectionStart]]));
     const top = root.scrollTop, same = key === drawn;
     const open = [...main.querySelectorAll('details')].map((d) => d.open);
-    values.clear();
+    forgetButtons(main);
     const game = ui.view?.current?.gameId ?? ui.game;
     main.style.setProperty('--g', colorOf(game));
-    main.innerHTML = key === 'loading' ? `<p class="big loading">${ui.offline ? S.offline : S.loading}</p>` : key.startsWith('home.') ? homeView() : key === 'menu' ? menuView() : key.startsWith('wheel.') ? wheelView() : key === 'game' ? gameView()
+    main.innerHTML = key === 'loading' ? `<p class="big loading">${ui.offline ? S.offline : S.loading}</p>` : key.startsWith('home.') ? homeView() : key.startsWith('wheel.') ? wheelView() : key === 'game' ? gameView()
       : key.startsWith('lobby.') ? lobbyView() : l ? liveView() : restView();
     if (same) {
       for (const i of main.querySelectorAll('input:not([type=file])')) { const f = fields.get(i.id); if (f) { i.value = f[0]; if (f[1]) { i.focus({ preventScroll: true }); i.setSelectionRange(f[2], f[2]); } } }
       main.querySelectorAll('details').forEach((d, k) => { if (k in open) d.open = open[k]; });
     }
+    const form = main.querySelector('form[data-form=facts]'), draft = form && storage.get('draft');
+    if (draft && draft.code === ui.view.code) for (const i of form.querySelectorAll('input')) i.value ||= draft.text[i.name] ?? '';
     // A redraw inside the same round, or the same page, keeps its place.
     const now = key.startsWith('play.') ? ['play', l.n, l.data.stage, l.data.night, l.data.step].join() : key;
     root.scrollTop = now === spot ? top : 0;
@@ -244,7 +263,6 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       patch(l);
     } else if (key.startsWith('wheel.')) play = turnWheel();
     else if (key.startsWith('rest.')) SCREENS[ui.view.current.gameId].shown?.(main);
-    ui.msg = '';
   }
   function patch(l) {
     play?.update?.(l);
@@ -263,7 +281,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
 
   function say(text) { toast.textContent = text; toast.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { toast.hidden = true; }, 3500); }
   function complain(e) {
-    const el = main.querySelector('[data-msg]');
+    const el = (ui.menu ? menu : main).querySelector('[data-msg]');
     if (el) { el.textContent = err(e); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); } else say(err(e));
   }
 
@@ -287,7 +305,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const seat = seatOf();
     if (!seat || asking || stopped) return;
     asking = true;
-    try { const out = await api({ op: 'view', ...seat, since: ui.version }); if (ui.offline) { ui.offline = false; draw(true); } take(out); }
+    try { const out = await api({ op: 'view', ...seat, since: ui.version }); if (ui.offline) { ui.offline = false; draw(!drawn.startsWith('play.')); } take(out); }
     catch (e) {
       if (['no_room', 'no_seat'].includes(e?.code)) { forget(); ui.msg = err(e); draw(true); }
       else if (!ui.offline) { ui.offline = true; if (!drawn.startsWith('play.')) draw(true); }
@@ -351,10 +369,10 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       spinHere(some, Math.floor(Math.random() * some.length), ui.wheelSeen + 1); draw(true);
     },
     tab({ v }) { ui.tab = v; draw(true); },
-    rest({ v }) { ui.rest = v; draw(true); SCREENS[ui.view.current.gameId].shown?.(main); },
+    rest({ v }) { ui.rest = v; draw(true); },
     closeWheel() { ui.wheel = null; ui.tab = 'games'; draw(true); },
     back() { ui.game = null; draw(true); },
-    menu() { ui.menu = !ui.menu; draw(true); },
+    menu() { ui.menu = !ui.menu; ui.sure = null; drawMenu(); },
     create: () => enter({ op: 'create' }),
     invite() { const url = link(ui.view.code); if (navigator.share) navigator.share({ title: S.app, url }).catch(() => {}); else copy(url); },
     copy: () => copy(ui.view.code),
@@ -366,19 +384,21 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     },
     do: (action) => act(action),
     kick: ({ id }) => act({ type: 'kick', id }), claimHost: () => act({ type: 'claimHost' }), leave: () => act({ type: 'leave' }),
-    endGame: async () => { ui.menu = false; await act({ type: 'endGame' }); },
+    endGame: async () => { ui.menu = false; drawMenu(); await act({ type: 'endGame' }); },
     send: ({ value }) => send(ui.view.current.live.n, value),
   };
   root.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const { sure: ask, ...data } = values.get(b.dataset.v) ?? {};
-    if (ask && ui.sure !== ask) { ui.sure = ask; clearTimeout(sureTimer); sureTimer = setTimeout(() => { ui.sure = null; if (ui.menu) draw(true); }, 3000); return draw(true); }
+    if (ask && ui.sure !== ask) { ui.sure = ask; clearTimeout(sureTimer); sureTimer = setTimeout(() => { ui.sure = null; drawMenu(); }, 3000); return drawMenu(); }
     ui.sure = null;
     const slow = ['create', 'spin', 'start', 'do', 'send', 'kick', 'leave', 'endGame', 'claimHost'].includes(b.dataset.act);
     if (slow) b.disabled = true;
     await on[b.dataset.act](data);
     if (slow && b.isConnected) b.disabled = false;
   });
+  root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.menu) on.menu(); });
+  root.addEventListener('input', (e) => { const f = e.target.closest('form[data-form=facts]'); if (f) storage.set('draft', { code: ui.view.code, text: Object.fromEntries(new FormData(f)) }); });
   root.addEventListener('change', (e) => { const key = e.target.dataset?.pick; if (key) on.choose({ key, v: e.target.value }); });
   root.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -386,7 +406,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     if (kind === 'join') return enter({ op: 'join', code: data.code });
     if (kind === 'clue') return send(ui.view.current.live.n, { stage: 'clue', step: ui.view.current.live.data.step, clue: data.clue });
     if (kind === 'prompt') { if (await send(ui.view.current.live.n, { step: ui.view.current.live.data.step, kind: form.dataset.kind, add: data.add })) main.querySelector(`form[data-kind=${form.dataset.kind}] input`)?.focus(); return; }
-    if (kind === 'facts') return send(ui.view.current.live.n, { yes: [data.yes0, data.yes1, data.yes2], no: [data.no0, data.no1] });
+    if (kind === 'facts') { if (await send(ui.view.current.live.n, { yes: [data.yes0, data.yes1, data.yes2], no: [data.no0, data.no1] })) storage.set('draft', null); return; }
     if (kind === 'answer' && data.answer.trim()) { const ok = await send(ui.view.current.live.n, data.answer); if (!ok) form.querySelector('input')?.select(); }
   });
   const seen = () => { if (!document.hidden) look(); };
