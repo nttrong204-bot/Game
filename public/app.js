@@ -3,6 +3,8 @@ import { S, G } from './strings.vi.js';
 import { CATALOG } from './catalog.js';
 import { SCREENS } from './screens.js';
 import { critter, flag, tintOf, TEAM_TINT, COUNT } from './critters.js';
+import { gameIcon, colorOf, icon } from './icons.js';
+import confetti from './vendor/confetti.js';
 
 const SPIN_MS = 4500; // as in lib/room.js
 const TIMES = [15, 30, 60, 90, 0];
@@ -61,45 +63,56 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   }
 
   // --- screens ---
-  const poster = () => `<div class="poster" aria-hidden="true">${[7, 1, 3, 5, 0, 8, 9, 2].map(critter).join('')}</div>`;
+  // The river behind the title and the lobby.
+  const river = `<svg class="river" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <circle cx="322" cy="70" r="46" fill="#fff3b8"/><circle cx="322" cy="70" r="33" fill="#ffd23f"/>
+    <g fill="#fff"><path d="M-6 42a15 15 0 0 1 21-14 21 21 0 0 1 39 5 13 13 0 0 1 5 25H4a14 14 0 0 1-10-16z"/><path d="M232 46a10 10 0 0 1 14-9 14 14 0 0 1 26 3 9 9 0 0 1 3 17h-36a10 10 0 0 1-7-11z" opacity=".8"/></g>
+    <g transform="translate(0 34)"><path d="M-60 210q50-62 110-36 44-56 108-14 56-40 104 4 50-44 112-8 40-14 86 26v60H-60z" fill="#5fc48f"/>
+    <path d="M-60 222q70-36 130-12 70-34 140 0 70-30 130 0 60-24 120 10v80H-60z" fill="#2f9f74"/>
+    <g fill="#1f7f5e"><path d="m26 156 20 44H6zM26 176l24 40H2zM352 150l21 46h-42zM352 172l26 44h-52zM386 168l17 38h-34z"/></g></g></svg>`;
+  const wave = '<svg class="wave" viewBox="0 0 400 24" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10q25-14 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0v14H0z"/></svg>';
+  const scene = () => `<div class="scene" aria-hidden="true"><div class="crew">${[7, 3, 8, 5, 1].map(critter).join('')}</div><div class="log"></div>${wave}</div>`;
+  const logo = () => `<h1 class="logo">${icon('crown')}${S.app.split(' ').map((w) => `<span>${w}</span>`).join(' ')}</h1>`;
   const nameField = () => `<label>${S.yourName}<input id="${h.id('name')}" name="name" maxlength="16" autocomplete="nickname" value="${esc(storage.get('name') ?? '')}"></label>`;
 
-  const homeView = () => `<header class="hero"><h1>${S.app}</h1><p>${S.tagline}</p>${poster()}</header>
-    <section class="panel join">${nameField()}${msg()}
+  const homeView = () => `<header class="hero">${river}${logo()}<p>${S.tagline}</p>${scene()}</header>
+    <section class="join"><div class="sheetcard">${nameField()}${msg()}
       ${ui.prefill ? '' : h.btn('create', S.create, 'go wide')}
       <form data-form="join" class="row"><label>${ui.prefill ? S.code : S.or}<input id="${h.id('code')}" name="code" value="${esc(ui.prefill)}" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7PM"></label><button class="${ui.prefill ? 'go' : 'dark'}">${S.join}</button></form>
-      ${ui.prefill ? h.btn('create', S.create, 'link') : ''}</section>${finder()}`;
+      ${ui.prefill ? h.btn('create', S.create, 'link wide') : ''}</div></section>${finder()}`;
 
   function finder() {
     const f = ui.find;
     if (ui.view && !ui.touched) f.people = Math.min(12, Math.max(2, here().length));
     const list = fits();
-    return `<section class="panel find"><h2>${S.findTitle}</h2><div class="fields">
-      ${stepper(S.people, 'people', f.people, 2, 12)}
-      ${stepper(S.target[f.goal], 'target', f.target[f.goal], 1, f.goal === 'points' ? 50 : 20, f.goal === 'points' ? S.ptsN(f.target.points) : S.roundsN(f.target.rounds))}
-      ${choice(S.type, 'type', f.type, [['', S.any], ...Object.entries(S.types)])}${f.type ? `<p class="hint">${S.typeHint[f.type]}</p>` : ''}
+    const goalText = f.goal === 'points' ? S.ptsN(f.target.points) : S.roundsN(f.target.rounds);
+    return `<section class="find"><h2>${S.findTitle}</h2>
+      <div class="filters">${stepper(S.people, 'people', f.people, 2, 12)}
+      <div class="tabs" role="group" aria-label="${S.type}">${[['', S.any], ...Object.entries(S.types)].map(([v, text]) => h.btn('choose', text, '', { key: 'type', v }, `aria-pressed="${v === f.type}"`)).join('')}</div>
+      <details class="more"><summary>${S.moreOptions}<small>${goalText}${f.time ? `, ${S.secs(f.time)}` : ''}</small></summary><div class="fields">
+      ${stepper(S.target[f.goal], 'target', f.target[f.goal], 1, f.goal === 'points' ? 50 : 20, goalText)}
       ${choice(S.goal, 'goal', f.goal, Object.entries(S.goals))}
-      ${choice(S.time, 'time', f.time, TIMES.map((t) => [t, t ? S.secs(t) : S.anyTime]))}</div>
-      <h3 aria-live="polite">${list.length ? S.found(list.length) : S.none}</h3>
+      ${choice(S.time, 'time', f.time, TIMES.map((t) => [t, t ? S.secs(t) : S.anyTime]))}</div></details></div>
       ${list.length > 1 && (!ui.view || isHost()) ? h.btn('spin', `${wheelIcon}<span>${S.spin}</span>`, 'go wide spin') : ''}
-      <ul class="games">${list.map((g) => `<li>${h.btn('open', `<strong>${G[g.id].name}</strong><span>${G[g.id].line}</span><small><b class="type is-${g.type}">${S.types[g.type]}</b> ${S.secs(g.time)}, ${S.range(g.min, g.max)}</small>`, 'game', { id: g.id })}</li>`).join('')}</ul></section>`;
+      <p class="found" aria-live="polite">${list.length ? S.found(list.length) : S.none}</p>
+      <ul class="games">${list.map((g) => `<li>${h.btn('open', `${gameIcon(g.id)}<strong>${G[g.id].name}</strong><span>${G[g.id].line}</span><small>${S.types[g.type]}, ${S.secs(g.time)}</small>`, 'game', { id: g.id }, `style="--g:${colorOf(g.id)}"`)}</li>`).join('')}</ul></section>`;
   }
 
   const fits = () => { const f = ui.find; return CATALOG.filter((g) => f.people >= g.min && f.people <= g.max && (!f.type || g.type === f.type) && (!f.time || g.time <= f.time)); };
-  const wheelIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fff"/>${[0, 120, 240].map((a) => `<path d="M12 12V2A10 10 0 0 1 20.7 7z" fill="var(--ink)" transform="rotate(${a} 12 12)"/>`).join('')}</svg>`;
+  const wheelIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff"/>${['#d8392c', '#0c68ab', '#0f7d4f', '#8a3ab0'].map((c, i) => `<path d="M12 12V3a9 9 0 0 1 9 9z" fill="${c}" transform="rotate(${i * 90} 12 12)"/>`).join('')}<circle cx="12" cy="12" r="2.500" fill="#fff"/></svg>`;
   function wheelView() {
     const { ids, pick } = ui.wheel, n = ids.length, part = 360 / n, at = (deg, r) => `${(100 + r * Math.sin((deg * Math.PI) / 180)).toFixed(2)} ${(100 - r * Math.cos((deg * Math.PI) / 180)).toFixed(2)}`;
     const slices = ids.map((id, i) => `<g transform="rotate(${i * part} 100 100)">${n === 1 ? '<circle cx="100" cy="100" r="96" class="w0"/>' : `<path d="M100 100L${at(-part / 2, 96)}A96 96 0 0 1 ${at(part / 2, 96)}z" class="w${n % 4 === 1 && i === n - 1 ? 2 : i % 4}"/>`}<text x="100" y="0" transform="rotate(90 100 100) translate(-88 103.500)">${G[id].name}</text></g>`).join('');
     const game = G[ids[pick]], can = !ui.view || isHost();
     return `${ui.view ? roomBar() : `<header class="bar"><b>${S.app}</b></header>`}<section class="stage wheel"><h2 data-head>${S.spinning}</h2><div class="dial"><svg viewBox="0 0 200 200" role="img" aria-label="${S.wheel}"><g data-disc>${slices}</g><circle cx="100" cy="100" r="11" fill="#fff" stroke="var(--ink)" stroke-width="4"/></svg><i aria-hidden="true"></i></div>
-      <div data-result hidden role="status"><h1>${game.name}</h1><p>${game.line}</p>${can ? `${h.btn('open', S.playThis, 'go wide', { id: ids[pick] })}<p class="pair">${h.btn('spin', S.spinAgain, 'plain')}${h.btn('closeWheel', S.pickMyself, 'plain')}</p>` : `<p>${S.waitHost}</p>${h.btn('closeWheel', S.close, 'plain')}`}</div></section>`;
+      <div data-result hidden role="status">${gameIcon(ids[pick])}<h1>${game.name}</h1><p>${game.line}</p>${can ? `${h.btn('open', S.playThis, 'go wide', { id: ids[pick] })}<p class="pair">${h.btn('spin', S.spinAgain, 'plain')}${h.btn('closeWheel', S.pickMyself, 'plain')}</p>` : `<p>${S.waitHost}</p>${h.btn('closeWheel', S.close, 'plain')}`}</div></section>`;
   }
   function turnWheel() {
     const { ids, pick, start } = ui.wheel, disc = main.querySelector('[data-disc]'), gone = performance.now() - start;
-    const end = 360 * 6 - (pick * 360) / ids.length, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const end = 360 * 6 - (pick * 360) / ids.length, quiet = still();
     disc.style.transform = `rotate(${end}deg)`;
     const finish = () => { main.querySelector('[data-head]').textContent = S.landed; main.querySelector('[data-result]').hidden = false; };
-    if (gone >= SPIN_MS || still) { finish(); return {}; }
+    if (gone >= SPIN_MS || quiet) { finish(); return {}; }
     const a = disc.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${end}deg)` }], { duration: SPIN_MS, easing: 'cubic-bezier(.12,.7,.1,1)' });
     a.currentTime = gone;
     const t = setTimeout(finish, SPIN_MS - gone);
@@ -119,36 +132,38 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   function gameView() {
     const g = CATALOG.find((x) => x.id === ui.game), t = G[g.id], f = ui.find, n = ui.view ? here().length : 0;
     return `<header class="bar">${h.btn('back', S.back, 'plain')}${ui.view ? `<b>${S.room} ${ui.view.code}</b>` : ''}</header>
-      <section class="panel detail"><h1>${t.name}</h1><p>${t.line}</p><p class="chips"><b class="type is-${g.type}">${S.types[g.type]}</b><span>${S.secs(g.time)}</span><span>${S.range(g.min, g.max)}</span></p>
-      <h3>${S.rules}</h3><ul class="rules">${t.rules.map((r) => `<li>${r}</li>`).join('')}</ul>
+      <section class="cover">${gameIcon(g.id)}<h1>${t.name}</h1><p>${t.line}</p><p class="chips"><b>${S.types[g.type]}</b><b>${icon('time')}${S.secs(g.time)}</b><b>${icon('people')}${S.range(g.min, g.max)}</b></p></section>
+      <section class="panel detail"><h3>${S.rules}</h3><ul class="rules">${t.rules.map((r) => `<li>${r}</li>`).join('')}</ul>
       ${ui.view && g.type === 'team' ? teamsPanel() : ''}
       ${ui.view && !isHost() ? `<p class="hint">${S.onlyHost}</p>` : ui.view ? `<div class="fields">${choice(S.goal, 'goal', f.goal, Object.entries(S.goals))}
         ${stepper(S.target[f.goal], 'target', f.target[f.goal], 1, f.goal === 'points' ? 50 : 20, f.goal === 'points' ? S.ptsN(f.target.points) : S.roundsN(f.target.rounds))}
         ${g.options ? choice(t.option, 'option', ui.option[g.id] ?? g.options[0], g.options.map((o) => [o, t.options[o]])) : ''}
         ${choice(S.penalty, 'who', ui.who, Object.entries(S.who))}
         ${ui.who === 'none' ? '' : `<label>${S.penaltyWhat}<input id="${h.id('penalty')}" name="penalty" maxlength="60" placeholder="${S.penaltyHint}" value="${esc(storage.get('penalty') ?? '')}"></label>`}</div>
-        ${msg()}${n < g.min || n > g.max ? `<p>${S.roomHas(n)} ${S.errors.need_players}</p>` : ''}${h.btn('start', S.start, 'go wide', { id: g.id }, n < g.min || n > g.max ? 'disabled' : '')}`
-        : `${nameField()}${msg()}${h.btn('create', S.createAndPlay, 'go wide')}`}</section>`;
+        <div class="dock">${msg()}${n < g.min || n > g.max ? `<p>${S.roomHas(n)} ${S.errors.need_players}</p>` : ''}${h.btn('start', S.start, 'go wide', { id: g.id }, n < g.min || n > g.max ? 'disabled' : '')}</div>`
+        : `${nameField()}<div class="dock">${msg()}${h.btn('create', S.createAndPlay, 'go wide')}</div>`}</section>`;
   }
 
   const roomBar = () => `<header class="bar"><b class="code">${ui.view.code}</b>${ui.view.current ? `<span>${G[ui.view.current.gameId].name}</span>` : `<span>${S.app}</span>`}${h.btn('menu', S.menu, 'plain')}</header>${ui.offline ? `<p class="offline">${S.offline}</p>` : ''}`;
 
   function lobbyView() {
     const v = ui.view;
-    return `${roomBar()}<section class="lobby"><p>${S.code}</p><p class="roomcode">${v.code}</p><p class="row center">${link(v.code) ? h.btn('invite', S.invite, 'dark') : ''}${h.btn('copy', S.copyCode, 'plain')}</p>
+    return `${roomBar()}<section class="lobby">${river}<p>${S.code}</p><p class="roomcode" aria-label="${[...v.code].join(' ')}">${[...v.code].map((c) => `<span aria-hidden="true">${c}</span>`).join('')}</p><p class="row center">${link(v.code) ? h.btn('invite', S.invite, 'dark') : ''}${h.btn('copy', S.copyCode, 'plain')}</p>
       <h2>${S.inRoom(here().length)}</h2><ul class="crowd">${here().map((p) => `<li>${face(p.id)}<span>${esc(p.name)}</span><small>${[p.id === v.me && S.you, p.id === v.hostId && S.host].filter(Boolean).join(', ')}</small></li>`).join('')}</ul>${isHost() ? '' : `<p>${S.waitHost}</p>`}</section>
       ${v.night.rounds ? `<section class="panel"><h2>${S.night}</h2>${ranking(v.night.standings)}<h3>${S.played}</h3><ul class="played">${v.history.map((x) => `<li><strong>${G[x.gameId].name}</strong> ${esc(S.wins(x.winners.map(h.name).join(', '), x.rounds))}</li>`).join('')}</ul></section>` : ''}
       ${finder()}`;
   }
 
+  const medal = (n) => (n <= 3 ? icon(['gold', 'silver', 'bronze'][n - 1]) : '');
   function restView() {
     const v = ui.view, c = v.current, { last } = c, scr = SCREENS[c.gameId];
     const mine = last.rows.find((r) => r.id === (last.teams ? h.myTeam : v.me)), hit = last.rows.filter((r) => r.penalty);
     const over = c.goal === 'points' ? c.standings[0].points >= c.target : c.played >= c.target;
     const same = last.rows.every((r) => r.place === 1), place = mine && S.place(mine.place, mine.last);
+    const won = mine?.place === 1 && !same;
     const champs = c.standings.filter((r) => r.rank === 1).map((r) => h.name(r.id)).join(', ');
-    return `${roomBar()}<section class="verdict ${!mine ? '' : same ? '' : mine.place === 1 ? 'win' : mine.penalty ? 'lose' : ''}"><p>${S.result(c.played)}</p><h1>${!mine ? S.satOut : same ? S.allSame : last.teams?.[mine.id].length > 1 ? S.teamWas(h.name(mine.id), place) : S.youWere(place)}</h1>${mine?.penalty ? `<p class="fine">${esc(c.penalty || S.penaltyDefault)}</p>` : ''}</section>
-      <section class="panel">${scr.show(last.shown, h)}<ol class="round">${last.rows.map((r) => `<li class="${r.penalty ? 'hit' : ''}"><b>${S.place(r.place, r.last)}</b>${face(r.id)}<div><strong>${esc(h.name(r.id))}</strong><small>${esc(scr.note(r.id, last.shown, h))}</small></div><em>${S.plus(r.points)}</em></li>`).join('')}</ol>
+    return `${roomBar()}<section class="verdict ${won ? 'win' : mine?.penalty && !same ? 'lose' : ''}">${mine ? `<div class="star">${face(mine.id)}</div>` : ''}<p>${S.result(c.played)}</p><h1>${!mine ? S.satOut : same ? S.allSame : last.teams?.[mine.id].length > 1 ? S.teamWas(h.name(mine.id), place) : S.youWere(place)}</h1>${mine?.penalty ? `<p class="fine">${esc(c.penalty || S.penaltyDefault)}</p>` : ''}</section>
+      <section class="panel">${scr.show(last.shown, h)}<ol class="round">${last.rows.map((r) => `<li class="${r.penalty ? 'hit' : ''}"><b>${same || r.last ? '' : medal(r.place)}<span>${S.place(r.place, r.last)}</span></b>${face(r.id)}<div><strong>${esc(h.name(r.id))}</strong><small>${esc(scr.note(r.id, last.shown, h))}</small></div><em>${S.plus(r.points)}</em></li>`).join('')}</ol>
       ${hit.length && c.who !== 'none' ? `<p class="fineall"><b>${esc(c.penalty || S.penaltyDefault)}</b>: ${esc(hit.map((r) => h.name(r.id)).join(', '))}</p>` : ''}
       ${msg()}${isHost() ? `<p class="pair">${h.btn('do', over ? S.finish : S.next, 'go', { type: over ? 'endGame' : 'nextRound' })}${h.btn('do', over ? S.again : S.finish, 'plain', { type: over ? 'nextRound' : 'endGame' })}</p>` : `<p class="hint">${S.waitNext}</p>`}</section>
       <section class="stand"><h2>${over ? esc(S.champion(champs)) : S.board}</h2>${podium(c.standings)}${ranking(c.standings, { teams: last.teams })}<p class="hint">${c.goal === 'points' ? S.goalPoints(c.target) : S.goalRounds(c.played, c.target)}. ${S.how}</p></section>`;
@@ -156,7 +171,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
 
   function liveView() {
     const v = ui.view, c = v.current, l = c.live;
-    if (l.phase === 'ready') return `${roomBar()}<section class="stage ready"><p>${S.round(l.n)}. ${S.ready}</p><p class="count" data-count></p><h1>${G[c.gameId].name}</h1><p>${G[c.gameId].line}</p></section>`;
+    if (l.phase === 'ready') return `${roomBar()}<section class="stage ready"><p class="big">${S.round(l.n)}. ${S.ready}</p><div class="burst">${gameIcon(c.gameId)}</div><p class="count" data-count></p><h1>${G[c.gameId].name}</h1><p>${G[c.gameId].line}</p></section>`;
     if (!l.playing) return `${roomBar()}<section class="stage"><p class="big">${S.sitting}</p></section>`;
     return `${roomBar()}<div class="time"><i></i></div><section class="stage" data-game="${c.gameId}">${SCREENS[c.gameId].html(l, h)}</section><p class="done" data-done></p>`;
   }
@@ -170,6 +185,15 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   }
 
   // --- drawing ---
+  const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function cheer() {
+    if (still()) return;
+    root.querySelector('.cheer')?.remove();
+    const cv = document.createElement('canvas'); cv.className = 'cheer'; cv.style.height = `${root.clientHeight}px`; root.append(cv);
+    const fire = confetti.create(cv, { resize: true }), colors = ['#ffc933', '#ff5a4e', '#2bb7c9', '#8a3ab0', '#ffffff'];
+    fire({ particleCount: 70, angle: 60, spread: 60, startVelocity: 42, origin: { x: 0, y: .55 }, colors });
+    fire({ particleCount: 70, angle: 120, spread: 60, startVelocity: 42, origin: { x: 1, y: .55 }, colors }).then(() => cv.remove());
+  }
   function pageKey() {
     const c = ui.view?.current, l = c?.live;
     if (!ui.view) return seatOf() ? 'loading' : ui.game ? 'game' : ui.wheel ? 'wheel.' + ui.wheel.n : 'home';
@@ -188,6 +212,8 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const top = root.scrollTop, same = key === drawn;
     const open = [...main.querySelectorAll('details')].map((d) => d.open);
     values.clear();
+    const game = ui.view?.current?.gameId ?? ui.game;
+    main.style.setProperty('--g', colorOf(game));
     main.innerHTML = key === 'loading' ? `<p class="big loading">${ui.offline ? S.offline : S.loading}</p>` : key === 'home' ? homeView() : key === 'menu' ? menuView() : key.startsWith('wheel.') ? wheelView() : key === 'game' ? gameView()
       : key === 'lobby' ? lobbyView() : l ? liveView() : restView();
     if (same) {
@@ -197,6 +223,9 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     // A redraw inside the same round, or the same page, keeps its place.
     const now = key.startsWith('play.') ? ['play', l.n, l.data.stage, l.data.night, l.data.step].join() : key;
     root.scrollTop = now === spot ? top : 0;
+    if (now !== spot && !still()) main.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
+    if (now !== spot) root.querySelector('.cheer')?.remove();
+    if (now !== spot && key.startsWith('rest.') && main.querySelector('.win')) cheer();
     spot = now;
     drawn = key;
     if (key.startsWith('play.')) {
@@ -217,8 +246,9 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   const clock = setInterval(() => {
     const l = ui.view?.current?.live; if (!l) return;
     const count = main.querySelector('[data-count]'), bar = main.querySelector('.time i'), now = performance.now();
-    if (count) count.textContent = Math.max(1, Math.ceil((l.startsAt - now) / 1000));
-    if (bar) { const left = l.data?.turnEndsIn != null ? l.turnEndsAt - now : 'on' in (l.data ?? {}) ? null : l.endsAt - now; bar.parentNode.hidden = left === null; bar.style.transform = `scaleX(${Math.max(0, Math.min(1, left / (l.data?.turnLength ?? (l.data?.turnEndsIn != null ? 30000 : l.length))))})`; }
+    const left = count && String(Math.max(1, Math.ceil((l.startsAt - now) / 1000)));
+    if (count && count.textContent !== left) { count.textContent = left; if (!still()) count.animate([{ transform: 'scale(1.7)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,1.4,.5,1)' }); }
+    if (bar) { const left = l.data?.turnEndsIn != null ? l.turnEndsAt - now : 'on' in (l.data ?? {}) ? null : l.endsAt - now; bar.parentNode.hidden = left === null; const part = Math.max(0, Math.min(1, left / (l.data?.turnLength ?? (l.data?.turnEndsIn != null ? 30000 : l.length)))); bar.style.transform = `scaleX(${part})`; bar.classList.toggle('low', part < .25); }
   }, 100);
 
   function say(text) { toast.textContent = text; toast.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { toast.hidden = true; }, 3500); }

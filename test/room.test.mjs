@@ -7,6 +7,7 @@ import { PUZZLES } from '../data/puzzles.js';
 import { plain } from '../lib/text.js';
 import { CATALOG } from '../public/catalog.js';
 import { SCREENS } from '../public/screens.js';
+import { gameIcon } from '../public/icons.js';
 import { G } from '../public/strings.vi.js';
 import { GAMES, roundTime } from '../lib/games/index.js';
 
@@ -331,5 +332,6 @@ test('the finder list matches the games', () => {
     assert.deepEqual(rest, { type: g.type, min: g.min, max: g.max }, id);
     assert.equal(time, roundTime(g), id);
     assert.ok(G[id]?.rules.length && SCREENS[id]?.html, id);
+    assert.ok(gameIcon(id).includes('<path') || gameIcon(id).includes('<g'), `${id} has no picture in icons.js`);
   }
 });
