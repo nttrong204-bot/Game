@@ -1,6 +1,7 @@
 // The playing screen of each game. A screen is:
 //   poll                 how often to ask for news while playing, in ms (default 1500)
 //   key(live, me)        optional: the screen is drawn again only when this text changes
+//   watch                optional: true if people who are not in this round may see the screen too
 //   quiet                optional: hide the "2 of 4 are done" line
 //   html(live, h)        the markup, drawn once
 //   start({ el, live, send, h, redraw })   optional: runs after drawing. Returns { update(live), stop() }
@@ -8,6 +9,7 @@
 //   note(id, shown, h)   the small text beside a player or team in the ranking
 import { G } from './strings.vi.js';
 import { MORE } from './screens-more.js';
+import { CARDS } from './screens-cards.js';
 
 const COLORS = ['#2b2f52', '#c2392f', '#1c5fa8', '#f4a62a'];
 const answerForm = (h, label) => `<form data-form="answer" class="answer"><input id="${h.id('answer')}" name="answer" aria-label="${label}" placeholder="${label}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" maxlength="60"><button class="go">${h.S.send}</button></form><p class="msg" data-msg role="status"></p>`;
@@ -322,5 +324,5 @@ const maSoi = {
 
 export const SCREENS = {
   'nhin-hinh': nhinHinh, 'doan-chu': doanChu, 'that-bia': thatBia, 'co-bay': coBay, 'ma-soi': maSoi, 've-doan': veDoan,
-  'phan-xa': phanXa, 'dung-giay': dungGiay, 'so-doc-nhat': soDocNhat, ...MORE,
+  'phan-xa': phanXa, 'dung-giay': dungGiay, 'so-doc-nhat': soDocNhat, ...MORE, ...CARDS,
 };

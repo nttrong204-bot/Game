@@ -35,6 +35,8 @@ The secret key belongs only in Vercel's settings, never in the code. A free Supa
 | `public/catalog.js` | players and round time, used by the finder |
 | `lib/games/` | the rules of each game, with how to add one in `index.js` |
 | `public/screens-more.js` | the same for Color Hunt and the newer games |
+| `public/screens-cards.js` | the same for Tiến Lên, Blackjack and Poker, with the drawing of a card |
+| `lib/tien-len.js`, `public/tien-len.js` | what beats what in Tiến Lên. Two equal copies: change both, a test compares them |
 | `data/` | picture puzzles, words, colours, number questions, choices, scales, the photo list, Guessing questions |
 | `public/photos/` | photos for Guessing. Sources and licences: `PHOTO-CREDITS.md` |
 | `lib/room.js`, `lib/score.js` | room, teams, rounds, ranking |
@@ -49,6 +51,16 @@ The secret key belongs only in Vercel's settings, never in the code. A free Supa
 - Color Hunt reads the colour on the phone and sends only a small thumbnail. It is dropped from the room when the next round ends or the game is closed.
 - Rooms, including the true and false statements people write, are deleted three days after last use, when the next room is created.
 - Point values and rules are a first version.
+
+## Card games and the score table
+
+Tiến Lên, Blackjack and Poker deal on the server. A phone gets its own cards only; for the others it gets how many there are. Points are for play only.
+
+A game with `tally()` has a score table: points won or lost in each hand and their total (`lib/score.js`, shown by `sheet()` in `public/app.js`). In the ranking of the whole evening each hand counts by place, like any other round, so 1000 poker chips do not drown the rest.
+
+Who is slow: a turn lasts 25 or 30 seconds, then the app passes, checks or folds. After a missed turn the next ones last 10 seconds until the person plays again. A phone that is off gets 5 seconds, so a closed phone holds nobody up. Whoever leaves in the middle of a hand folds (Poker), pays as if they had played nothing (Tiến Lên), or stands (Blackjack). Values are in `lib/games/turns.js` and at the top of each game.
+
+Tiến Lên seats four and Poker nine. With more in the room, people take turns, and the others watch.
 
 ## Guessing
 

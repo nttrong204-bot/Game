@@ -71,6 +71,11 @@ export function cues(a, b) {
     return out;
   }
   if (id === 'guessing' && !p.show && q.show) { if (y.playing) out.push(q.my === q.right ? 'right' : 'wrong'); return out; }
+  if (['tien-len', 'poker', 'blackjack'].includes(id)) { // my turn: my own phone. Somebody else's play: the room
+    if (q.turn && q.turn === b.me && (p.turn !== q.turn || q.move > p.move)) out.push('ping');
+    else if (p.stage !== q.stage) room('ping'); else if (p.move !== q.move) room('step');
+    return out;
+  }
   if (['nhin-hinh', 've-doan'].includes(id) && !x.mine && y.mine) out.push('right');
   if (id === 'doan-chu' && q.team === p.team && q.hits > p.hits && q.judge) out.push('right');
   const stage = (d) => [d.stage, d.step, d.team, d.on].join();
