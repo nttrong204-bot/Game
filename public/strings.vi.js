@@ -58,7 +58,7 @@ export const G = {
     about: (t) => `Chuyện của ${t}`, truth: 'Thật', lie: 'Bịa', whose: 'Của ai?', done: 'Chốt đáp án', score: (n) => `${n} điểm đoán`,
   },
   'co-bay': {
-    name: 'Flappy Cò', line: 'Bấm để vỗ cánh, bay qua càng nhiều khe tre càng tốt.',
+    name: 'Tap & Fly', line: 'Bấm để vỗ cánh, bay qua càng nhiều khe tre càng tốt.',
     rules: ['Mọi người bay cùng một rừng tre trong 30 giây.', 'Bấm vào màn hình để vỗ cánh. Rơi hoặc va vào tre thì bay lại từ đầu.', 'Tính lần bay xa nhất. Bằng nhau thì ai trụ lâu hơn đứng trên.'],
     tap: 'Bấm để bay', best: (n) => `Xa nhất: ${n}`, score: (n) => `${n} khe tre`,
   },
@@ -68,7 +68,7 @@ export const G = {
     draw: 'Hãy vẽ', guess: (n) => `${n} đang vẽ. Đây là gì?`, clear: 'Xóa hết', colors: ['Đen', 'Đỏ', 'Xanh', 'Vàng'], solved: 'Đội bạn đoán ra rồi!', ready: 'Vẽ xong', drew: (n) => `${n} đã vẽ gì đây?`,
   },
   'ma-soi': {
-    name: 'Ma Sói', line: 'Dân làng tìm sói trước khi sói ăn hết làng. Ứng dụng làm quản trò.',
+    name: 'Werewolf Night', line: 'Dân làng tìm sói trước khi sói ăn hết làng. Ứng dụng làm quản trò.',
     rules: ['Mỗi máy chỉ hiện vai của người đó. Đừng cho ai xem.', 'Ban đêm ai cũng phải bấm một tên, kể cả dân làng, để không lộ ai có vai.', 'Sáng ra cả làng bàn bạc rồi bỏ phiếu treo cổ một người. Hòa phiếu thì không ai bị treo.', 'Sói thắng khi số sói bằng số người còn lại. Làng thắng khi hết sói. Cả phe thắng cùng về nhất, kể cả người đã chết.', 'Từ 7 người có 2 sói và thêm phù thủy. Từ 10 người có 3 sói.', 'Dưới 5 người thì ứng dụng thêm dân làng máy cho đủ 5. Máy cũng có thể là sói, và khi hòa phiếu thì bốc thăm.'],
     role: { wolf: 'Ma sói', seer: 'Tiên tri', guard: 'Bảo vệ', witch: 'Phù thủy', villager: 'Dân làng' },
     job: { wolf: 'Mỗi đêm cùng bầy sói chọn một người để cắn.', seer: 'Mỗi đêm soi một người xem có phải sói không.', guard: 'Mỗi đêm che chở một người, có thể là chính mình. Không được chọn một người hai đêm liền.', witch: 'Có một bình cứu và một bình độc, mỗi bình dùng một lần.', villager: 'Không có phép gì. Ban ngày hãy tìm ra sói.' },
@@ -90,7 +90,7 @@ export const G = {
     got: (n) => `+${n} điểm`, zero: 'Không có điểm', points: (n) => `${n} điểm`, log: 'Các câu trong ván này',
   },
   'gian-diep': {
-    name: 'Gián Điệp', line: 'Ai cũng có một từ, riêng gián điệp có từ khác. Tìm ra người đó.',
+    name: 'Find the Spy', line: 'Ai cũng có một từ, riêng gián điệp có từ khác. Tìm ra người đó.',
     rules: ['Mọi người nhận cùng một từ, gián điệp nhận một từ gần giống. Không ai được báo mình là gián điệp, kể cả gián điệp.', 'Lần lượt từng người nói một gợi ý về từ của mình. Đừng nói quá rõ, cũng đừng nói quá mơ hồ. Có thể gõ lại để cả phòng nhớ.', 'Bàn bạc rồi bỏ phiếu loại một người. Hòa phiếu thì không ai bị loại.', 'Dân thường thắng khi loại hết gián điệp. Gián điệp thắng khi số gián điệp bằng số dân còn lại, hoặc khi hai lần bỏ phiếu liền không loại được ai.', 'Từ 7 người có 2 gián điệp. Cả phe thắng cùng về nhất.', 'Chơi 2 người: hai từ có thể giống hoặc khác nhau. Mỗi người gợi ý hai lần rồi đoán "giống" hay "khác". Cùng đúng thì ai bấm nhanh hơn thắng.'],
     yours: 'Từ của bạn', keep: 'Đừng cho ai xem và đừng nói ra từ này.', ok: 'Tôi đã nhớ từ', peek: 'Xem lại từ của tôi', spies: (n) => `Trong phòng có ${n} gián điệp. Có thể chính là bạn.`, duel: 'Từ của người kia có thể giống hoặc khác từ của bạn.',
     lap: (n) => `Vòng ${n}`, turn: (n) => `${n} đang gợi ý`, myTurn: 'Tới lượt bạn gợi ý', say: 'Nói to một gợi ý rồi bấm Xong.', type: 'Gõ lại nếu muốn', done: 'Xong', next: (n) => `Tiếp theo: ${n}`, clues: 'Các gợi ý', spoken: 'nói miệng',
@@ -123,7 +123,7 @@ export const G = {
     right: (n) => `Đúng! +${n}`, wrong: 'Sai rồi', slow: 'Hết giờ', answer: 'Đáp án', points: (n) => `${n} điểm`, hits: (n, of) => `đúng ${n}/${of} câu`, list: 'Đáp án 5 câu', credit: (by, lic) => `Ảnh: ${by}, ${lic}`,
   },
   'bat-song': {
-    name: 'Bắt Sóng', line: 'Một người gợi ý, cả nhóm đoán điểm bí mật nằm ở đâu trên thang.',
+    name: 'Same Wave', line: 'Một người gợi ý, cả nhóm đoán điểm bí mật nằm ở đâu trên thang.',
     rules: ['Mỗi ván có một thang giữa hai thái cực, ví dụ từ Lạnh tới Nóng, và một điểm bí mật trên đó.', 'Chỉ người gợi ý thấy điểm đó. Họ viết một gợi ý, ví dụ "cà phê sữa đá". Không được dùng số.', 'Những người khác kéo thanh tới chỗ mình đoán. Ai gần nhất về nhất.', 'Người gợi ý được tính theo độ lệch trung bình của cả nhóm, nên gợi ý càng rõ càng lợi. Ván sau đổi người.', 'Chơi 2 người: cả hai cùng viết gợi ý, rồi đoán của nhau.'],
     yours: 'Điểm bí mật của bạn', write: 'Gợi ý của bạn', hint: 'Một thứ nằm đúng chỗ này', wait: (n) => `${n} đang nghĩ gợi ý`, clue: (n) => `Gợi ý của ${n}`, place: 'Kéo tới chỗ bạn đoán', lock: 'Chốt', sent: 'Đã gửi gợi ý.', noClue: 'không kịp gợi ý',
     off: (n) => (n ? `lệch ${n}` : 'trúng ngay chỗ'), avg: (n) => `người gợi ý, cả nhóm lệch trung bình ${n}`, free: 'không có gợi ý để đoán', target: 'Điểm bí mật',
@@ -154,7 +154,7 @@ export const G = {
     guess: 'Số bạn đoán', yours: (n) => `Bạn đoán ${n}`, num: (n, unit) => `${unit ? n.toLocaleString('vi') : n} ${unit}`.trim(),
   },
   'doc-vi': {
-    name: 'Đọc Vị', line: 'Đoán xem người kia sẽ chọn gì.',
+    name: 'Read Me', line: 'Đoán xem người kia sẽ chọn gì.',
     rules: ['Trả lời năm câu chọn một trong hai về chính bạn.', 'Sau đó đoán xem một người khác đã chọn gì.', 'Đoán trúng nhiều câu hơn thì đứng trên. Hết giờ chưa chọn thì máy chọn hộ.'],
     self: 'Bạn chọn gì?', guess: (n) => `${n} đã chọn gì?`, score: (n) => `trúng ${n} trên 5`, or: 'hay', about: (a, b) => `${a} đoán ${b}`,
   },
