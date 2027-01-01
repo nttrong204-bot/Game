@@ -6,7 +6,7 @@ import { memoryStore } from '../lib/store-memory.js';
 const NAMES = ['Bạn', 'Minh', 'Lan', 'Huy', 'Tú', 'Mai'];
 const store = memoryStore();
 const service = createService(store);
-const row = document.querySelector('.row'), nav = document.querySelector('nav'), auto = document.getElementById('auto');
+const row = document.querySelector('.phones'), nav = document.querySelector('nav'), auto = document.getElementById('auto');
 const api = ({ op, ...body }) => service[op](structuredClone(body));
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -19,6 +19,7 @@ const phones = NAMES.map((name) => {
   tab.onclick = () => show(phone);
   return phone;
 });
+const gear = document.createElement('button'); gear.type = 'button'; gear.textContent = 'Thêm'; gear.onclick = () => document.body.classList.toggle('opts'); nav.append(gear);
 function show(phone) { for (const p of phones) { p.el.classList.toggle('on', p === phone); p.tab.setAttribute('aria-pressed', p === phone); } }
 show(phones[0]);
 

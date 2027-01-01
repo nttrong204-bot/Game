@@ -17,7 +17,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   const ui = {
     screen: 'home', view: null, version: null, msg: '', offline: false, sure: null,
     find: { people: 4, type: '', goal: 'rounds', target: { rounds: 5, points: 10 }, time: 0 }, touched: false,
-    game: null, wheel: null, wheelSeen: 0, option: {}, who: 'last', prefill: startCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4),
+    game: null, tab: 'room', rest: '', wheel: null, wheelSeen: 0, option: {}, who: 'last', prefill: startCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4),
   };
   let timer = null, play = null, drawn = '', spot = '', stopped = false, asking = false, sureTimer = null, wake = null;
 
@@ -52,6 +52,11 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   const stepper = (label, key, value, min, max, show = value) => `<div class="field"><span>${label}</span><div class="stepper" role="group" aria-label="${label}">${h.btn('step', '−', '', { key, by: -1, min, max }, `aria-label="${S.less}"${value <= min ? ' disabled' : ''}`)}<output>${show}</output>${h.btn('step', '+', '', { key, by: 1, min, max }, `aria-label="${S.more}"${value >= max ? ' disabled' : ''}`)}</div></div>`;
   const choice = (label, key, now, list) => `<div class="field wide"><span>${label}</span><div class="choice" role="group" aria-label="${label}">${list.map(([v, text]) => h.btn('choose', text, '', { key, v }, `aria-pressed="${v === now}"`)).join('')}</div></div>`;
 
+  // A native list: on a phone it opens as the system's own picker and takes one line here.
+  const picker = (label, key, now, list) => `<label class="line"><span>${label}</span><select id="${h.id(key)}" data-pick="${key}">${list.map(([v, text]) => `<option value="${v}"${v === now ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`;
+  const tabs = (act, now, list, cls = 'tabs') => `<div class="${cls}" role="group">${list.map(([v, text]) => h.btn(act, text, '', { v }, `data-tab="${v}" aria-pressed="${v === now}"`)).join('')}</div>`;
+  // The two halves of the home page and of the lobby, within reach of a thumb.
+  const foot = () => `<nav class="foot">${[['room', ui.view ? 'people' : 'home', S.tabs[ui.view ? 'room' : 'home']], ['games', 'play', S.tabs.games]].map(([v, pic, text]) => h.btn('tab', `${icon(pic)}<span>${text}</span>`, '', { v }, `data-tab="${v}"${v === ui.tab ? ' aria-current="page"' : ''}`)).join('')}</nav>`;
   function ranking(rows, { note, teams } = {}) {
     const n = Math.max(1, ...rows.map((r) => r.points));
     return `<ol class="rank">${rows.map((r) => `<li class="${(alone(r.id) ?? r.id) === ui.view.me ? 'me' : ''}"><b>${r.rank}</b>${face(r.id)}<div><strong>${esc(h.name(r.id))}</strong>${teams?.[r.id]?.length > 1 ? `<small>${teams[r.id].map((id) => esc(h.name(id))).join(', ')}</small>` : ''}<i style="width:${(r.points / n) * 100}%;background:${tint(r.id)}"></i></div><em>${S.points(r.points)}</em></li>`).join('')}</ol>`;
@@ -73,29 +78,32 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   const wave = '<svg class="wave" viewBox="0 0 400 24" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10q25-14 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0v14H0z"/></svg>';
   const scene = () => `<div class="scene" aria-hidden="true"><div class="crew">${[7, 3, 8, 5, 1].map(critter).join('')}</div><div class="log"></div>${wave}</div>`;
   const logo = () => `<h1 class="logo">${icon('crown')}${S.app.split(' ').map((w) => `<span>${w}</span>`).join(' ')}</h1>`;
-  const nameField = () => `<label>${S.yourName}<input id="${h.id('name')}" name="name" maxlength="16" autocomplete="nickname" value="${esc(storage.get('name') ?? '')}"></label>`;
+  const nameField = () => `<label><span>${S.yourName}</span><input id="${h.id('name')}" name="name" maxlength="16" autocomplete="nickname" value="${esc(storage.get('name') ?? '')}"></label>`;
 
-  const homeView = () => `<header class="hero">${river}${logo()}<p>${S.tagline}</p>${scene()}</header>
+  const homeView = () => (ui.tab === 'games' ? finder() : `<header class="hero">${river}${logo()}<p>${S.tagline}</p>${scene()}</header>
     <section class="join"><div class="sheetcard">${nameField()}${msg()}
       ${ui.prefill ? '' : h.btn('create', S.create, 'go wide')}
-      <form data-form="join" class="row"><label>${ui.prefill ? S.code : S.or}<input id="${h.id('code')}" name="code" value="${esc(ui.prefill)}" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7PM"></label><button class="${ui.prefill ? 'go' : 'dark'}">${S.join}</button></form>
-      ${ui.prefill ? h.btn('create', S.create, 'link wide') : ''}</div></section>${finder()}`;
+      <form data-form="join" class="row"><input id="${h.id('code')}" name="code" value="${esc(ui.prefill)}" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="${S.code}" placeholder="${S.code}"><button class="${ui.prefill ? 'go' : 'dark'}">${S.join}</button></form>
+      ${ui.prefill ? h.btn('create', S.create, 'link wide') : ''}</div></section>`) + foot();
 
   function finder() {
     const f = ui.find;
     if (ui.view && !ui.touched) f.people = Math.min(12, Math.max(2, here().length));
     const list = fits();
     const goalText = f.goal === 'points' ? S.ptsN(f.target.points) : S.roundsN(f.target.rounds);
-    return `<section class="find"><h2>${S.findTitle}</h2>
-      <div class="filters">${stepper(S.people, 'people', f.people, 2, 12)}
+    return `<section class="find">
+      <div class="spinrow"><h2>${S.found(list.length)}</h2>${list.length > 1 && (!ui.view || isHost()) ? h.btn('spin', `${wheelIcon}<span>${S.spin}</span>`, 'go spin') : ''}</div>
       <div class="tabs" role="group" aria-label="${S.type}">${[['', S.any], ...Object.entries(S.types)].map(([v, text]) => h.btn('choose', text, '', { key: 'type', v }, `aria-pressed="${v === f.type}"`)).join('')}</div>
-      <details class="more"><summary>${S.moreOptions}<small>${goalText}${f.time ? `, ${S.secs(f.time)}` : ''}</small></summary><div class="fields">
-      ${stepper(S.target[f.goal], 'target', f.target[f.goal], 1, f.goal === 'points' ? 50 : 20, goalText)}
-      ${choice(S.goal, 'goal', f.goal, Object.entries(S.goals))}
-      ${choice(S.time, 'time', f.time, TIMES.map((t) => [t, t ? S.secs(t) : S.anyTime]))}</div></details></div>
-      ${list.length > 1 && (!ui.view || isHost()) ? h.btn('spin', `${wheelIcon}<span>${S.spin}</span>`, 'go wide spin') : ''}
-      <p class="found" aria-live="polite">${list.length ? S.found(list.length) : S.none}</p>
-      <ul class="games">${list.map((g) => `<li>${h.btn('open', `${gameIcon(g.id)}<strong>${G[g.id].name}</strong><span>${G[g.id].line}</span><small>${S.types[g.type]}, ${S.secs(g.time)}</small>`, 'game', { id: g.id }, `style="--g:${colorOf(g.id)}"`)}</li>`).join('')}</ul></section>`;
+      <details class="more"><summary>${S.moreOptions}<small>${S.peopleN(f.people)}, ${goalText}${f.time ? `, ${S.secs(f.time)}` : ''}</small></summary>
+      ${stepper(S.people, 'people', f.people, 2, 12)}
+      ${picker(S.time, 'time', f.time, TIMES.map((t) => [t, t ? S.secs(t) : S.anyTime]))}
+      ${targets()}</details>
+      ${list.length ? '' : `<p role="status">${S.none}</p>`}
+      <ul class="games">${list.map((g) => `<li>${h.btn('open', `${gameIcon(g.id)}<strong>${G[g.id].name}</strong>`, 'game', { id: g.id }, `style="--g:${colorOf(g.id)}"`)}</li>`).join('')}</ul></section>`;
+  }
+  function targets() {
+    const f = ui.find;
+    return `${picker(S.goal, 'goal', f.goal, Object.entries(S.goals))}${stepper(S.target[f.goal], 'target', f.target[f.goal], 1, f.goal === 'points' ? 50 : 20, f.goal === 'points' ? S.ptsN(f.target.points) : S.roundsN(f.target.rounds))}`;
   }
 
   const fits = () => { const f = ui.find; return CATALOG.filter((g) => f.people >= g.min && f.people <= g.max && (!f.type || g.type === f.type) && (!f.time || g.time <= f.time)); };
@@ -132,26 +140,25 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   function gameView() {
     const g = CATALOG.find((x) => x.id === ui.game), t = G[g.id], f = ui.find, n = ui.view ? here().length : 0;
     return `<header class="bar">${h.btn('back', S.back, 'plain')}${ui.view ? `<b>${S.room} ${ui.view.code}</b>` : ''}</header>
-      <section class="cover">${gameIcon(g.id)}<h1>${t.name}</h1><p>${t.line}</p><p class="chips"><b>${S.types[g.type]}</b><b>${icon('time')}${S.secs(g.time)}</b><b>${icon('people')}${S.range(g.min, g.max)}</b></p></section>
-      <section class="panel detail"><h3>${S.rules}</h3><ul class="rules">${t.rules.map((r) => `<li>${r}</li>`).join('')}</ul>
-      ${ui.view && g.type === 'team' ? teamsPanel() : ''}
-      ${ui.view && !isHost() ? `<p class="hint">${S.onlyHost}</p>` : ui.view ? `<div class="fields">${choice(S.goal, 'goal', f.goal, Object.entries(S.goals))}
-        ${stepper(S.target[f.goal], 'target', f.target[f.goal], 1, f.goal === 'points' ? 50 : 20, f.goal === 'points' ? S.ptsN(f.target.points) : S.roundsN(f.target.rounds))}
-        ${g.options ? choice(t.option, 'option', ui.option[g.id] ?? g.options[0], g.options.map((o) => [o, t.options[o]])) : ''}
-        ${choice(S.penalty, 'who', ui.who, Object.entries(S.who))}
-        ${ui.who === 'none' ? '' : `<label>${S.penaltyWhat}<input id="${h.id('penalty')}" name="penalty" maxlength="60" placeholder="${S.penaltyHint}" value="${esc(storage.get('penalty') ?? '')}"></label>`}</div>
-        <div class="dock">${msg()}${n < g.min || n > g.max ? `<p>${S.roomHas(n)} ${S.errors.need_players}</p>` : ''}${h.btn('start', S.start, 'go wide', { id: g.id }, n < g.min || n > g.max ? 'disabled' : '')}</div>`
+      <section class="cover">${gameIcon(g.id)}<div><h1>${t.name}</h1><p>${t.line}</p></div><p class="chips"><b>${S.types[g.type]}</b><b>${icon('time')}${S.secs(g.time)}</b><b>${icon('people')}${S.range(g.min, g.max)}</b></p></section>
+      <section class="panel detail">${ui.view && g.type === 'team' ? teamsPanel() : ''}
+      ${ui.view && isHost() ? `${g.options ? picker(t.option, 'option', ui.option[g.id] ?? g.options[0], g.options.map((o) => [o, t.options[o]])) : ''}${targets()}
+        ${picker(S.penalty, 'who', ui.who, Object.entries(S.who))}
+        ${ui.who === 'none' ? '' : `<label class="line"><span>${S.penaltyWhat}</span><input id="${h.id('penalty')}" name="penalty" maxlength="60" placeholder="${S.penaltyHint}" value="${esc(storage.get('penalty') ?? '')}"></label>`}` : ''}
+      <details class="more"${ui.view && isHost() ? '' : ' open'}><summary>${S.rules}</summary><ul class="rules">${t.rules.map((x) => `<li>${x}</li>`).join('')}</ul></details>
+      ${ui.view && !isHost() ? `<p class="hint">${S.onlyHost}</p>` : ui.view ? `<div class="dock">${msg()}${n < g.min || n > g.max ? `<p>${S.roomHas(n)} ${S.errors.need_players}</p>` : ''}${h.btn('start', S.start, 'go wide', { id: g.id }, n < g.min || n > g.max ? 'disabled' : '')}</div>`
         : `${nameField()}<div class="dock">${msg()}${h.btn('create', S.createAndPlay, 'go wide')}</div>`}</section>`;
   }
 
-  const roomBar = () => `<header class="bar"><b class="code">${ui.view.code}</b>${ui.view.current ? `<span>${G[ui.view.current.gameId].name}</span>` : `<span>${S.app}</span>`}${h.btn('menu', S.menu, 'plain')}</header>${ui.offline ? `<p class="offline">${S.offline}</p>` : ''}`;
+  const roomBar = () => `<header class="bar">${ui.view.current || ui.tab === 'games' ? `<b class="code">${ui.view.code}</b>` : ''}${ui.view.current ? `<span>${G[ui.view.current.gameId].name}</span>` : `<span>${S.app}</span>`}${h.btn('menu', S.menu, 'plain')}</header>${ui.offline ? `<p class="offline">${S.offline}</p>` : ''}`;
 
   function lobbyView() {
     const v = ui.view;
+    if (ui.tab === 'games') return roomBar() + finder() + foot();
     return `${roomBar()}<section class="lobby">${river}<p>${S.code}</p><p class="roomcode" aria-label="${[...v.code].join(' ')}">${[...v.code].map((c) => `<span aria-hidden="true">${c}</span>`).join('')}</p><p class="row center">${link(v.code) ? h.btn('invite', S.invite, 'dark') : ''}${h.btn('copy', S.copyCode, 'plain')}</p>
-      <h2>${S.inRoom(here().length)}</h2><ul class="crowd">${here().map((p) => `<li>${face(p.id)}<span>${esc(p.name)}</span><small>${[p.id === v.me && S.you, p.id === v.hostId && S.host].filter(Boolean).join(', ')}</small></li>`).join('')}</ul>${isHost() ? '' : `<p>${S.waitHost}</p>`}</section>
-      ${v.night.rounds ? `<section class="panel"><h2>${S.night}</h2>${ranking(v.night.standings)}<h3>${S.played}</h3><ul class="played">${v.history.map((x) => `<li><strong>${G[x.gameId].name}</strong> ${esc(S.wins(x.winners.map(h.name).join(', '), x.rounds))}</li>`).join('')}</ul></section>` : ''}
-      ${finder()}`;
+      <h2>${S.inRoom(here().length)}</h2><ul class="crowd">${here().map((p) => `<li>${face(p.id)}<span>${esc(p.name)}</span><small>${[p.id === v.me && S.you, p.id === v.hostId && S.host].filter(Boolean).join(', ')}</small></li>`).join('')}</ul>${isHost() ? h.btn('tab', S.pickGame, 'go wide', { v: 'games' }) : `<p class="wait">${S.waitHost}</p>`}
+      ${v.night.rounds ? `<details class="more"><summary>${S.night}</summary>${ranking(v.night.standings)}<h3>${S.played}</h3><ul class="played">${v.history.map((x) => `<li><strong>${G[x.gameId].name}</strong> ${esc(S.wins(x.winners.map(h.name).join(', '), x.rounds))}</li>`).join('')}</ul></details>` : ''}</section>
+      ${foot()}`;
   }
 
   const medal = (n) => (n <= 3 ? icon(['gold', 'silver', 'bronze'][n - 1]) : '');
@@ -162,11 +169,13 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const same = last.rows.every((r) => r.place === 1), place = mine && S.place(mine.place, mine.last);
     const won = mine?.place === 1 && !same;
     const champs = c.standings.filter((r) => r.rank === 1).map((r) => h.name(r.id)).join(', ');
-    return `${roomBar()}<section class="verdict ${won ? 'win' : mine?.penalty && !same ? 'lose' : ''}">${mine ? `<div class="star">${face(mine.id)}</div>` : ''}<p>${S.result(c.played)}</p><h1>${!mine ? S.satOut : same ? S.allSame : last.teams?.[mine.id].length > 1 ? S.teamWas(h.name(mine.id), place) : S.youWere(place)}</h1>${mine?.penalty ? `<p class="fine">${esc(c.penalty || S.penaltyDefault)}</p>` : ''}</section>
-      <section class="panel">${scr.show(last.shown, h)}<ol class="round">${last.rows.map((r) => `<li class="${r.penalty ? 'hit' : ''}"><b>${same || r.last ? '' : medal(r.place)}<span>${S.place(r.place, r.last)}</span></b>${face(r.id)}<div><strong>${esc(h.name(r.id))}</strong><small>${esc(scr.note(r.id, last.shown, h))}</small></div><em>${S.plus(r.points)}</em></li>`).join('')}</ol>
-      ${hit.length && c.who !== 'none' ? `<p class="fineall"><b>${esc(c.penalty || S.penaltyDefault)}</b>: ${esc(hit.map((r) => h.name(r.id)).join(', '))}</p>` : ''}
-      ${msg()}${isHost() ? `<p class="pair">${h.btn('do', over ? S.finish : S.next, 'go', { type: over ? 'endGame' : 'nextRound' })}${h.btn('do', over ? S.again : S.finish, 'plain', { type: over ? 'nextRound' : 'endGame' })}</p>` : `<p class="hint">${S.waitNext}</p>`}</section>
-      <section class="stand"><h2>${over ? esc(S.champion(champs)) : S.board}</h2>${podium(c.standings)}${ranking(c.standings, { teams: last.teams })}<p class="hint">${c.goal === 'points' ? S.goalPoints(c.target) : S.goalRounds(c.played, c.target)}. ${S.how}</p></section>`;
+    const tab = ui.rest || (over ? 'board' : 'round');
+    const round = () => `<section class="panel">${scr.show(last.shown, h)}<ol class="round">${last.rows.map((r) => `<li class="${r.penalty ? 'hit' : ''}"><b>${same || r.last ? '' : medal(r.place)}<span>${S.place(r.place, r.last)}</span></b>${face(r.id)}<div><strong>${esc(h.name(r.id))}</strong><small>${esc(scr.note(r.id, last.shown, h))}</small></div><em>${S.plus(r.points)}</em></li>`).join('')}</ol>
+      ${hit.length && c.who !== 'none' ? `<p class="fineall"><b>${esc(c.penalty || S.penaltyDefault)}</b>: ${esc(hit.map((r) => h.name(r.id)).join(', '))}</p>` : ''}</section>`;
+    const board = () => `<section class="stand">${over ? `<h2>${esc(S.champion(champs))}</h2>` : ''}${podium(c.standings)}${ranking(c.standings, { teams: last.teams })}<p class="hint">${c.goal === 'points' ? S.goalPoints(c.target) : S.goalRounds(c.played, c.target)}. ${S.how}</p></section>`;
+    return `${roomBar()}<section class="verdict ${won ? 'win' : mine?.penalty && !same ? 'lose' : ''}">${mine ? `<div class="star">${face(mine.id)}</div>` : ''}<div><p>${S.result(c.played)}</p><h1>${!mine ? S.satOut : same ? S.allSame : last.teams?.[mine.id].length > 1 ? S.teamWas(h.name(mine.id), place) : S.youWere(place)}</h1>${mine?.penalty ? `<p class="fine">${esc(c.penalty || S.penaltyDefault)}</p>` : ''}</div></section>
+      ${tabs('rest', tab, [['round', S.thisRound], ['board', S.board]], 'tabs two-tabs')}${tab === 'round' ? round() : board()}
+      <div class="dock">${msg()}${isHost() ? `<p class="pair">${h.btn('do', over ? S.again : S.finish, 'plain', { type: over ? 'nextRound' : 'endGame' })}${h.btn('do', over ? S.finish : S.next, 'go', { type: over ? 'endGame' : 'nextRound' })}</p>` : `<p class="hint">${S.waitNext}</p>`}</div>`;
   }
 
   function liveView() {
@@ -196,14 +205,15 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   }
   function pageKey() {
     const c = ui.view?.current, l = c?.live;
-    if (!ui.view) return seatOf() ? 'loading' : ui.game ? 'game' : ui.wheel ? 'wheel.' + ui.wheel.n : 'home';
+    if (!ui.view) return seatOf() ? 'loading' : ui.game ? 'game' : ui.wheel ? 'wheel.' + ui.wheel.n : 'home.' + ui.tab;
     if (ui.menu) return 'menu';
     if (l?.phase === 'play' && l.playing) return `play.${c.gameId}.${l.n}.${SCREENS[c.gameId].key?.(l, ui.view.me) ?? ''}`;
     if (l) return `${l.phase}.${l.n}`;
-    return c ? 'rest.' + c.played : ui.game ? 'game' : ui.wheel ? 'wheel.' + ui.wheel.n : 'lobby';
+    return c ? 'rest.' + c.played : ui.game ? 'game' : ui.wheel ? 'wheel.' + ui.wheel.n : 'lobby.' + ui.tab;
   }
   function draw(force) {
     const key = pageKey(), l = ui.view?.current?.live;
+    if (!key.startsWith('rest.') && key !== 'menu') ui.rest = '';
     if (!force && key === drawn && key.startsWith('play.')) return patch(l);
     if (play?.stop) play.stop();
     play = null;
@@ -214,8 +224,8 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     values.clear();
     const game = ui.view?.current?.gameId ?? ui.game;
     main.style.setProperty('--g', colorOf(game));
-    main.innerHTML = key === 'loading' ? `<p class="big loading">${ui.offline ? S.offline : S.loading}</p>` : key === 'home' ? homeView() : key === 'menu' ? menuView() : key.startsWith('wheel.') ? wheelView() : key === 'game' ? gameView()
-      : key === 'lobby' ? lobbyView() : l ? liveView() : restView();
+    main.innerHTML = key === 'loading' ? `<p class="big loading">${ui.offline ? S.offline : S.loading}</p>` : key.startsWith('home.') ? homeView() : key === 'menu' ? menuView() : key.startsWith('wheel.') ? wheelView() : key === 'game' ? gameView()
+      : key.startsWith('lobby.') ? lobbyView() : l ? liveView() : restView();
     if (same) {
       for (const i of main.querySelectorAll('input:not([type=file])')) { const f = fields.get(i.id); if (f) { i.value = f[0]; if (f[1]) { i.focus({ preventScroll: true }); i.setSelectionRange(f[2], f[2]); } } }
       main.querySelectorAll('details').forEach((d, k) => { if (k in open) d.open = open[k]; });
@@ -272,7 +282,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     keepAwake();
     draw(); onView?.(ui.view);
   }
-  const forget = () => { storage.set('seat', null); ui.view = ui.version = null; ui.menu = false; ui.game = ui.wheel = null; ui.wheelSeen = 0; drawn = ''; };
+  const forget = () => { storage.set('seat', null); ui.view = ui.version = null; ui.menu = false; ui.game = ui.wheel = null; ui.tab = 'room'; ui.wheelSeen = 0; drawn = ''; };
   async function look() {
     const seat = seatOf();
     if (!seat || asking || stopped) return;
@@ -316,7 +326,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     try {
       const out = await api({ ...body, name });
       storage.set('seat', { code: out.view.code, token: out.token });
-      ui.version = null; ui.prefill = ''; ui.touched = false;
+      ui.version = null; ui.tab = 'room'; ui.prefill = ''; ui.touched = false;
       take(out); onNews?.(); plan();
     } catch (e) { complain(e); }
   }
@@ -332,7 +342,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       if (key === 'people') { f.people = clamp(f.people + by); ui.touched = true; } else f.target[f.goal] = clamp(f.target[f.goal] + by);
       draw(true);
     },
-    choose({ key, v }) { if (key === 'who') ui.who = v; else if (key === 'option') ui.option[ui.game] = v; else ui.find[key] = v; draw(true); },
+    choose({ key, v }) { if (key === 'time') v = +v; if (key === 'who') ui.who = v; else if (key === 'option') ui.option[ui.game] = v; else ui.find[key] = v; draw(true); },
     open({ id }) { ui.game = id; ui.wheel = null; draw(true); },
     spin() {
       const ids = fits().map((g) => g.id);
@@ -340,7 +350,9 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
       const some = ids.sort(() => Math.random() - .5).slice(0, 12); // no room yet: only this phone sees it
       spinHere(some, Math.floor(Math.random() * some.length), ui.wheelSeen + 1); draw(true);
     },
-    closeWheel() { ui.wheel = null; draw(true); },
+    tab({ v }) { ui.tab = v; draw(true); },
+    rest({ v }) { ui.rest = v; draw(true); SCREENS[ui.view.current.gameId].shown?.(main); },
+    closeWheel() { ui.wheel = null; ui.tab = 'games'; draw(true); },
     back() { ui.game = null; draw(true); },
     menu() { ui.menu = !ui.menu; draw(true); },
     create: () => enter({ op: 'create' }),
@@ -367,6 +379,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     await on[b.dataset.act](data);
     if (slow && b.isConnected) b.disabled = false;
   });
+  root.addEventListener('change', (e) => { const key = e.target.dataset?.pick; if (key) on.choose({ key, v: e.target.value }); });
   root.addEventListener('submit', async (e) => {
     e.preventDefault();
     const form = e.target, kind = form.dataset.form, data = Object.fromEntries(new FormData(form));
