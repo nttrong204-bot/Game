@@ -2,6 +2,7 @@
 import { mount } from '../public/app.js';
 import { createService } from '../lib/service.js';
 import { memoryStore } from '../lib/store-memory.js';
+import { combo, beats, rank } from '../lib/tien-len.js';
 
 const NAMES = ['Bạn', 'Minh', 'Lan', 'Huy', 'Tú', 'Mai'];
 const store = memoryStore();
@@ -65,16 +66,33 @@ const WRITES = {
   Huy: [['truth', 'Bạn nợ ai tiền mà chưa trả?'], ['dare', 'Nhảy 20 giây không có nhạc']], Mai: [['truth', 'Điều gì về bạn mà ba mẹ chưa biết?'], ['dare', 'Giả giọng thầy cô cũ của bạn']], Tú: [['truth', 'Ai trong phòng nấu ăn dở nhất?'], ['dare', 'Để người bên cạnh tạo kiểu tóc cho bạn']],
 };
 const VAGUE = ['ai cũng biết', 'mình mới gặp tuần trước', 'ở nhà mình cũng có', 'nhiều người thích', 'hồi nhỏ hay thấy', 'nghĩ tới là vui', 'cuối tuần hay gặp', 'mỗi người một kiểu', 'có thứ giống vậy', 'không rẻ lắm', 'mẹ mình hay nhắc', 'trên mạng đầy', 'nhìn là nhận ra', 'miền nào cũng có'];
+// Tiến Lên: the lowest play that works. Keeps twos and bombs for when they are needed.
+function cardPlay(hand, top, first) {
+  const by = Map.groupBy(hand, rank), low = [...by.values()], sets = [1, 2, 3, 4].flatMap((n) => low.filter((g) => g.length >= n).map((g) => (top ? g.slice(-n) : g.slice(0, n))));
+  for (let a = 0; a < 12; a++) for (let n = 3; a + n <= 12; n++) { const r = Array.from({ length: n }, (_, i) => by.get(a + i)); if (r.every(Boolean)) sets.push(r.map((g, i) => (top && i === n - 1 ? g.at(-1) : g[0]))); if (r.every((g) => g?.length > 1)) sets.push(r.flatMap((g) => g.slice(-2))); }
+  const t = top && combo(top), fit = sets.filter((s) => (!t || beats(combo(s), t)) && (first == null || s.includes(first)));
+  return t ? fit.sort((a, b) => a.length - b.length || Math.max(...a) - Math.max(...b))[0] : fit.sort((a, b) => b.length - a.length || a[0] - b[0]).find((s) => rank(s.at(-1)) < 12 && s.length < 4) ?? fit[0];
+}
 async function robot(p) {
   const v = p.app.view, c = v?.current, live = c?.live;
   if (!live) { p.busy = ''; return; }
   if (c.gameId === 've-doan' && live.phase === 'ready') return stageDrawing(live);
   if (live.phase !== 'play' || !live.playing) return;
   const d = live.data, me = v.me, seat = p.storage.get('seat');
-  const key = [c.gameId, live.n, v.step, d.stage, d.team, d.on, d.k, d.night, d.step, JSON.stringify(d.packPicks ?? 0)].join();
+  const key = [c.gameId, live.n, v.step, d.stage, d.team, d.on, d.k, d.night, d.step, JSON.stringify(d.packPicks ?? 0), d.move, d.mine?.length, c.gameId === 'blackjack' && JSON.stringify(d.mine)].join();
   if (p.busy === key) return; p.busy = key;
   const send = (value) => (auto.checked ? api({ op: 'act', ...seat, action: { type: 'input', n: live.n, value } }) : Promise.reject());
   const secret = (await store.get(code)).state.current?.live?.data ?? {};
+  if (c.gameId === 'tien-len' && d.turn === me) { const play = cardPlay(d.hand, d.top?.cards, d.first); later(rand(1500, 4000), () => send({ move: d.move, ...(play && !(d.top && rank(play.at(-1)) === 12 && Math.random() < .4) ? { cards: play } : { pass: true }) })); }
+  if (c.gameId === 'blackjack') {
+    if (d.stage === 'bet' && d.bet == null) later(rand(1000, 4000), () => send({ bet: d.bets[Math.floor(Math.random() * 3)] }));
+    const k = d.mine?.findIndex((x) => !x.closed) ?? -1;
+    if (d.stage === 'play' && k >= 0) { const x = d.mine[k], n = x.cards.length; later(rand(1200, 3000), () => send({ k, n, go: x.canDouble && (x.n === 10 || x.n === 11) ? 'double' : x.n < (d.dealerN > 6 ? 17 : 13) ? 'hit' : 'stand' })); }
+  }
+  if (c.gameId === 'poker' && d.turn === me && d.can) {
+    const o = d.can, good = { high: 0, pair: 1, two: 2, three: 3 }[d.made] ?? 4, x = Math.random();
+    later(rand(1500, 4000), () => send({ move: d.move, ...(o.raise && o.min <= 160 && x < good * .15 ? { go: 'raise', to: o.min } : o.call > 60 * (good + 1) || (o.call > 20 && !good && x < .4) ? { go: 'fold' } : { go: 'call' }) }));
+  }
   if (c.gameId === 'nhin-hinh') later(rand(7000, 18000), () => send(secret.answer));
   if (c.gameId === 'phan-xa') later(d.wait + rand(260, 650), () => send({ ms: rand(240, 600) }));
   if (c.gameId === 'dung-giay') later(d.target, () => send({ ms: d.target + rand(-900, 900) }));

@@ -1,8 +1,12 @@
 // What the finder needs to know about each game, in the order it is shown.
 // time = seconds for one round. test/room.test.mjs checks this against lib/games.
 // calm: nobody wins, so there is nothing to set about points or penalties.
+// card: a card game with its own points, so the host sets only how many hands to play.
 // options: what the host can choose before starting, the first one is the default.
 export const CATALOG = [
+  { id: 'tien-len', type: 'hosted', min: 2, max: 6, time: 300, card: true },
+  { id: 'poker', type: 'hosted', min: 2, max: 9, time: 180, card: true },
+  { id: 'blackjack', type: 'hosted', min: 2, max: 12, time: 60, card: true },
   { id: 'guessing', type: 'solo', min: 2, max: 12, time: 75, options: ['mix', 'artist', 'song', 'dish', 'film', 'game', 'animal', 'food', 'thing', 'vehicle', 'vietnam', 'world'] },
   { id: 'tam-su', type: 'hosted', min: 2, max: 12, time: 600, calm: true, options: ['mix', 'light', 'close', 'deep'] },
   { id: 'bat-song', type: 'solo', min: 2, max: 12, time: 100 },

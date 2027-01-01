@@ -27,7 +27,7 @@ const places = (v) => v.current.last.rows.map((r) => [r.id, r.place]);
 test('every game starts and ends with two people', async () => {
   for (const [id, game] of Object.entries(GAMES)) {
     assert.equal(game.min, 2, id);
-    if (['ma-soi', 'doan-chu', 'gian-diep', 'that-thach', 'tam-su'].includes(id)) continue; // below
+    if (['ma-soi', 'doan-chu', 'gian-diep', 'that-thach', 'tam-su', 'tien-len', 'blackjack', 'poker'].includes(id)) continue; // below, and cards.test.mjs
     const t = await table();
     await t.start(id);
     assert.ok((await t.see(0)).current.live.data, id);

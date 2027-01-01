@@ -329,7 +329,7 @@ test('the finder list matches the games', () => {
     const g = GAMES[id];
     assert.deepEqual(options, g.options, id);
     if (options) assert.deepEqual(Object.keys(G[id].options), options, id);
-    assert.deepEqual(rest, { type: g.type, min: g.min, max: g.max, ...(g.calm && { calm: true }) }, id);
+    assert.deepEqual(rest, { type: g.type, min: g.min, max: g.max, ...(g.calm && { calm: true }), ...(g.tally && { card: true }) }, id);
     assert.equal(time, roundTime(g), id);
     assert.ok(G[id]?.rules.length && SCREENS[id]?.html, id);
     assert.ok(gameIcon(id).includes('<path') || gameIcon(id).includes('<g'), `${id} has no picture in icons.js`);
