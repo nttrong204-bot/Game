@@ -16,6 +16,8 @@ export const S = {
   rules: 'Luật chơi', penalty: 'Hình phạt', who: { none: 'Không phạt', last: 'Phạt người bét', notFirst: 'Phạt tất cả trừ người nhất' },
   penaltyWhat: 'Phạt gì?', penaltyHint: 'Ví dụ: uống một ngụm, hát một câu', penaltyDefault: 'Bị phạt',
   teamsTitle: 'Chia đội', teamsN: (n) => `${n} đội`, shuffle: 'Chia lại', moveHint: 'Bấm vào một người để chuyển đội. Mỗi đội cần ít nhất hai người.', noTeam: 'Chưa chia',
+  askTeams: 'Để mọi người tự chọn đội', joinTeam: 'Vào đội này', pickTeam: 'Chọn đội', doneTeams: 'Xong', pickHint: 'Bấm vào đội bạn muốn. Mỗi đội cần ít nhất hai người. Ai chưa chọn sẽ được xếp vào đội ít người.',
+  draw: 'Quay 1 người', luckyReady: 'Nhìn vào điện thoại của bạn…', luckyMaybe: 'Là bạn?', luckyYou: 'Trúng bạn rồi!', luckyIs: (n) => `Trúng ${n}!`,
   oneEach: 'Dưới bốn người thì mỗi người là một đội.', bot: { b1: 'Máy Tí', b2: 'Máy Sửu', b3: 'Máy Dần' },
   team: { t0: 'Đội Đỏ', t1: 'Đội Xanh', t2: 'Đội Tím' },
   start: 'Bắt đầu', createAndPlay: 'Tạo phòng chơi trò này', onlyHost: 'Chủ phòng bấm bắt đầu khi mọi người đã sẵn sàng.', roomHas: (n) => `Phòng đang có ${n} người.`,
