@@ -1,4 +1,5 @@
 // More playing screens. What a screen is: see screens.js.
+import { climb } from './sound.js';
 import { G } from './strings.vi.js';
 
 const css = (rgb) => `rgb(${rgb.join(',')})`;
@@ -81,7 +82,7 @@ const khacMau = {
     box.onpointerdown = (e) => {
       const b = e.target.closest('button'), now = performance.now();
       if (!b || now < locked || now > t0 + live.endsIn) return;
-      if (+b.dataset.i === live.data.boards[at].odd) { at += 1; h.sound('step'); out.put({ score: at, ms: now - t0 }); draw(); }
+      if (+b.dataset.i === live.data.boards[at].odd) { at += 1; h.sound('step', climb(at)); out.put({ score: at, ms: now - t0 }); draw(); }
       else { h.sound('wrong'); locked = now + 1000; box.classList.add('locked'); setTimeout(() => box.classList.remove('locked'), 1000); }
     };
     draw();
@@ -141,7 +142,7 @@ const tapSo = {
     const t0 = h.begun('tap'); let next = 1;
     const tap = (b, e) => {
       if (!b || +b.dataset.n !== next) return;
-      b.classList.add('gone'); next += 1; h.sound('step');
+      b.classList.add('gone'); next += 1; h.sound('step', climb(next - 2));
       if (next > 20) send({ ms: e.timeStamp - t0 }); else el.querySelector('[data-next]').textContent = G['tap-so'].next(next);
     };
     box.onpointerdown = (e) => tap(e.target.closest('button'), e);
