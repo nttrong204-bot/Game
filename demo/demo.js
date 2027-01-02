@@ -52,7 +52,7 @@ async function stageDrawing(live) { // robots can draw only a few things
   if (staged === key) return; staged = key;
   const row = await store.get(code), data = row.state.current?.live?.data;
   if (!data?.drawers || data.duel || !phones.slice(1).some((p) => Object.values(data.drawers).includes(p.app?.view?.me))) return;
-  for (const t in data.words) data.words[t] = Object.keys(DRAWINGS)[(live.n - 1) % 3];
+  const known = Object.keys(DRAWINGS); data.list = data.list.map((_, i) => known[(live.n - 1 + i) % known.length]);
   await store.save(code, row.version, row.state);
 }
 function fakePhoto(rgb) {
@@ -108,11 +108,12 @@ async function robot(p) {
     else if (d.on && !d.tilt && d.who !== me && v.players.find((x) => !x.left && x.id !== d.who && x.id !== phones[0].app.view.me)?.id === me) later(Math.max(0, d.startsIn) + rand(2500, 6000), () => send({ step: d.step, k: d.k, hit: Math.random() < .75 }));
   }
   if (c.gameId === 've-doan') {
-    const guessing = d.stage === 'guess', word = secret.words?.[guessing ? Object.keys(live.teams)[(Object.keys(live.teams).indexOf(live.unit) + 1) % Object.keys(live.teams).length] : live.unit];
+    const guessing = d.stage === 'guess', word = secret.list ? secret.list[secret.k[live.unit] % secret.list.length] : secret.words?.[guessing ? Object.keys(live.teams)[(Object.keys(live.teams).indexOf(live.unit) + 1) % Object.keys(live.teams).length] : live.unit];
     if (d.ready) return;
-    if (d.word) { let t = 800; const known = DRAWINGS[word] ?? DRAWINGS['ngôi nhà']; for (const line of known) { later(t, () => send({ lines: [line] })); t += rand(700, 1500); } if (d.stage) later(t + 500, () => send({ ready: true })); }
+    if (d.word) { let t = 800; const known = DRAWINGS[word] ?? DRAWINGS['ngôi nhà']; for (const line of known) { later(t, () => send({ k: d.k, lines: [line] })); t += rand(700, 1500); } if (d.stage) later(t + 500, () => send({ ready: true })); }
     else later(rand(12000, 24000), () => send(word));
   }
+  if (c.gameId === 'khoai-nong' && d.holder === me) later(rand(1800, 5000), () => send({ k: d.k }));
   if (c.gameId === 'guessing' && !d.show && d.my == null) { const right = d.choices.indexOf(secret.list[d.k].right); later(rand(2000, 7500), () => send({ k: d.k, c: Math.random() < .65 ? right : Math.floor(Math.random() * 4) })); }
   if (c.gameId === 'bat-song') {
     if (d.stage === 'clue' && d.pair && !d.clue) { const [a, b] = d.pair, t = d.target; later(rand(4000, 8000), () => send({ stage: 'clue', clue: t < 15 ? `cực ${a}` : t < 40 ? `hơi ${a}` : t <= 60 ? 'lưng chừng ở giữa' : t <= 85 ? `hơi ${b}` : `cực ${b}` })); }

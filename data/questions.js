@@ -1,5 +1,5 @@
 // Questions for Guessing. One line each: [question, right answer, [at least three wrong answers]].
-// To add one, add a line. Wrong answers must really be wrong. Photo questions come from photos.js.
+// To add one, add a line. Wrong answers must really be wrong.
 // "song" holds the hits of 2026, the latest full year. When the 2027 lists are out, replace the lines
 // and SONG_YEAR. Sources: README.md, "Guessing".
 export const SONG_YEAR = 2026;

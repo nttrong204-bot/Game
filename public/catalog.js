@@ -8,7 +8,8 @@ export const CATALOG = [
   { id: 'poker', type: 'hosted', min: 2, max: 9, time: 180, card: true },
   { id: 'blackjack', type: 'hosted', min: 2, max: 12, time: 60, card: true },
   { id: 'toi-la-ai', type: 'solo', min: 2, max: 12, time: 130, options: ['mix', 'star', 'hero', 'animal', 'job'] },
-  { id: 'guessing', type: 'solo', min: 2, max: 12, time: 75, options: ['mix', 'artist', 'song', 'dish', 'film', 'game', 'animal', 'food', 'thing', 'vehicle', 'vietnam', 'world'] },
+  { id: 'khoai-nong', type: 'solo', min: 2, max: 12, time: 45, options: ['mix', 'food', 'vietnam', 'life', 'world', 'party'] },
+  { id: 'guessing', type: 'solo', min: 2, max: 12, time: 75, options: ['mix', 'artist', 'song', 'dish', 'film', 'game'] },
   { id: 'tam-su', type: 'hosted', min: 2, max: 12, time: 600, calm: true, options: ['mix', 'light', 'close', 'deep'] },
   { id: 'bat-song', type: 'solo', min: 2, max: 12, time: 100 },
   { id: 'color-hunt', type: 'solo', min: 2, max: 12, time: 60 },
@@ -25,7 +26,7 @@ export const CATALOG = [
   { id: 'phan-xa', type: 'solo', min: 2, max: 12, time: 9 },
   { id: 'dung-giay', type: 'solo', min: 2, max: 12, time: 15 },
   { id: 'so-doc-nhat', type: 'solo', min: 2, max: 12, time: 20 },
-  { id: 'that-thach', type: 'hosted', min: 2, max: 12, time: 480 },
+  { id: 'that-thach', type: 'hosted', min: 2, max: 12, time: 480, options: ['both', 'truth'] },
   { id: 'gian-diep', type: 'hosted', min: 2, max: 12, time: 300 },
   { id: 'ma-soi', type: 'hosted', min: 2, max: 12, time: 900 },
 ];

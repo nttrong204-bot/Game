@@ -61,6 +61,8 @@ test('two people: guess the word', async () => {
   assert.ok(clue.word); assert.equal(clue.judge, true);
   await assert.rejects(t.send(g1, { k: 0, hit: true }), { code: 'too_late' });
   await t.send(g2, { k: 0, hit: true });
+  await t.send(g1, { k: 1, hit: false }); // the guesser may pass, for no point
+  assert.deepEqual([(await t.data()).at, (await t.data()).hits], [2, 1]);
   t.time.now += 30000; await t.see(0);
   await t.send(g2, { go: true });
   t.time.now += 30000;
@@ -168,6 +170,22 @@ test('Truth or Dare: nobody writes, nobody taps, someone leaves: it still ends',
   for (let i = 0; i < 30 && (await t.see(stay[0])).current.live; i++) t.time.now += 30000;
   const { shown } = (await t.see(stay[0])).current.last;
   assert.equal(shown.log.length, 2); assert.ok(shown.log.every((l) => !l.own && PROMPTS[l.kind].includes(l.text)));
+});
+
+test('Truth or Dare: truths only', async () => {
+  assert.equal(PROMPTS.truth.length, 120);
+  const t = await table(3); await t.go(0, { type: 'startGame', id: 'that-thach', option: 'truth', target: 2, step: 0 }); t.time.now += 4000;
+  const put = async (i, more) => t.send(i, { step: (await t.data()).step, ...more });
+  assert.deepEqual((await t.see(0)).current.live.data.kinds, ['truth']);
+  await assert.rejects(put(0, { kind: 'dare', add: 'hát' }), { code: 'bad_action' });
+  for (const i of [0, 1, 2]) await put(i, { ready: true });
+  for (let k = 0; k < 3; k++) {
+    await t.see(0); const d = await t.data(); assert.equal(d.stage, 'do'); assert.equal(d.card.kind, 'truth');
+    for (const i of [0, 1, 2]) if (t.ids[i] !== d.who) await put(i, { vote: 'yes' });
+    await t.see(0); t.time.now += 5000;
+  }
+  const { rows, shown } = (await t.see(0)).current.last;
+  assert.equal(shown.log.length, 3); assert.ok(rows.every((r) => r.place === 1));
 });
 
 test('the wheel: host only, same for everyone, fits the room, never the game just played', async () => {
@@ -312,19 +330,11 @@ test('word lists are well formed', () => {
   assert.ok(PAIRS.length > 30 && PAIRS.every((p) => p.length === 2 && p[0] && p[1]));
 });
 
-test('Guessing: photos and questions are well formed', async () => {
-  const { PHOTOS } = await import('../data/photos.js');
+test('Guessing: questions are well formed', async () => {
   const { QUESTIONS, SONG_YEAR } = await import('../data/questions.js');
   const { G } = await import('../public/strings.vi.js');
   assert.ok(G.guessing.options.song.includes(SONG_YEAR));
   const { BANK, THEMES } = await import('../lib/games/guessing.js');
-  const { existsSync } = await import('node:fs');
-  for (const p of PHOTOS) {
-    assert.match(p.file, /^[0-9a-f]{12}$/);
-    assert.ok(existsSync(new URL(`../public/photos/${p.file}.webp`, import.meta.url)), p.file);
-    assert.ok(THEMES.includes(p.theme) && p.answer && Array.isArray(p.also));
-    assert.ok(!p.link || (p.by && /^https:\/\/(www\.flickr\.com|commons\.wikimedia\.org)\//.test(p.link)));
-  }
   for (const t of Object.keys(QUESTIONS)) assert.equal(new Set(QUESTIONS[t].map((q) => q[0])).size, QUESTIONS[t].length, t);
   for (const t of THEMES.slice(1)) {
     assert.ok(new Set(BANK[t].map((q) => q.right)).size >= 10, t);
@@ -332,7 +342,7 @@ test('Guessing: photos and questions are well formed', async () => {
       assert.ok(q.ask && q.right && q.wrong.length >= 3, q.ask);
       assert.equal(new Set([q.right, ...q.wrong]).size, q.wrong.length + 1, q.ask);
       assert.ok(q.ask.length <= 90 && [q.right, ...q.wrong].every((c) => c.length <= 34), q.ask);
-      if (!q.photo) assert.ok(!q.ask.toLowerCase().includes(`“${q.right.toLowerCase()}”`), q.ask);
+      assert.ok(!q.ask.toLowerCase().includes(`“${q.right.toLowerCase()}”`), q.ask);
     }
   }
 });
