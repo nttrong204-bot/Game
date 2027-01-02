@@ -493,3 +493,31 @@ test('puzzles: no accepted answer belongs to two puzzles', () => {
   const all = PUZZLES.flatMap((p) => [...new Set([p.answer, ...p.also].map(plain))]);
   assert.equal(new Set(all).size, all.length);
 });
+
+test('teams: everyone picks their own, and whoever does not is put in the smallest', async () => {
+  const t = await table(['An', 'Bình', 'Chi', 'Dũng', 'Em']);
+  await assert.rejects(t.go(1, { type: 'askTeams' }), { code: 'host_only' });
+  await t.go(0, { type: 'askTeams' });
+  assert.ok((await t.see(3)).ask.ago < 1000);
+  await t.go(1, { type: 'pickTeam', team: 't1' }); await t.go(2, { type: 'pickTeam', team: 't1' }); await t.go(3, { type: 'pickTeam', team: 't0' });
+  await assert.rejects(t.go(3, { type: 'pickTeam', team: 't2' }), { code: 'bad_action' });
+  const { teams } = await t.see(0);
+  assert.deepEqual(t.ids.map((id) => teams[id]), [null, 't1', 't1', 't0', null]);
+  await t.start('ve-doan');
+  const v = await t.see(0);
+  assert.equal(v.current.live.teams.t0.length + v.current.live.teams.t1.length, 5);
+  assert.ok(v.current.live.teams.t1.includes(t.ids[1]) && v.current.live.teams.t1.includes(t.ids[2]) && v.current.live.teams.t0.includes(t.ids[3]));
+  await assert.rejects(t.go(1, { type: 'pickTeam', team: 't0' }), { code: 'too_late' });
+});
+
+test('drawing one phone: the same one for everybody, host only, never in a round', async () => {
+  const t = await table();
+  await assert.rejects(t.go(1, { type: 'drawPhone' }), { code: 'host_only' });
+  await t.go(0, { type: 'drawPhone' });
+  const seen = await Promise.all(t.ids.map((_, i) => t.see(i)));
+  assert.equal(new Set(seen.map((v) => JSON.stringify(v.lucky))).size, 1);
+  assert.ok(t.ids.includes(seen[0].lucky.ids[seen[0].lucky.pick]));
+  await assert.rejects(t.go(0, { type: 'drawPhone' }), { code: 'too_late' }); // not twice at once
+  await t.start('so-doc-nhat'); assert.equal((await t.see(0)).lucky, null);
+  await assert.rejects(t.go(0, { type: 'drawPhone' }), { code: 'too_late' });
+});

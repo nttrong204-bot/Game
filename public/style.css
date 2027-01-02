@@ -216,6 +216,16 @@
 .hub tbody th{text-align:left;font-weight:700;padding:3px 8px;border-bottom:1px solid #e4f5f7}.hub tbody th div{display:flex;align-items:center;gap:6px;width:136px}.hub tbody th span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hub tbody th .critter{width:32px;height:33px}.hub tbody th b{width:1em;font:400 17px var(--head)}.hub tr>:first-child{position:sticky;left:0;background:#fff;z-index:1}.hub tbody .me>*{background:#fff3c4!important}
 @media(prefers-reduced-motion:reduce){.hub .deal .pc{animation:none}}
 
+/* choosing a team, and drawing one phone out of all */
+.hub .joinit{--b:#ffffff2e;color:#fff;width:100%;margin-top:8px;border:2px solid #fff;box-shadow:none;padding:6px 10px}
+.hub .lucky{z-index:6}.hub .lucky>div{position:absolute;inset:0 0 auto;height:100cqh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px;text-align:center;background:var(--deep);color:#fff}.hub .lucky .lit{background:var(--sun);color:var(--ink)}
+.hub .lucky .lit>.critter{width:min(56cqw,34cqh);height:auto}.hub .lucky .won>.critter{animation:hop .5s ease-in-out 4}@keyframes hop{50%{transform:translateY(-22px) scale(1.06)}}
+.hub .lucky .crew{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;max-width:380px}.hub .lucky .crew span{border-radius:20px;padding:6px;opacity:.5}.hub .lucky .crew .on{opacity:1;background:var(--sun)}.hub .lucky .pair{width:100%;max-width:360px}
+@media(prefers-reduced-motion:reduce){.hub .lucky .won>.critter{animation:none}}
+.hub .lobby .small{margin:4px 0;flex-wrap:nowrap}.hub .lobby .small button{min-height:44px;padding:6px 14px;white-space:nowrap}
+.hub .panel>.yes.wide{margin:10px 0 14px}
+.hub .menu .panel>h3:first-child{display:none}
+@container (max-height:620px){.hub .lobby .crowd .critter{width:44px;height:46px}.hub .lobby .roomcode span{transform:scale(.9)}.hub .lobby .row{margin:4px 0}.hub .lobby .row button{min-height:44px;padding-block:6px}.hub .lobby>p:first-of-type{display:none}}
 /* Who Am I: the card fills the screen; on an upright page the name lies on its side */
 .hub .stage[data-game=toi-la-ai]:has(.brow){padding:8px}
 .hub .brow{--turn:90deg;position:relative;flex:1;width:100%;min-height:200px;border-radius:28px;background:#fff;color:var(--ink);overflow:hidden}

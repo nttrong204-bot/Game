@@ -9,6 +9,7 @@ import { play as playSound, wake as wakeSound, cues, ticks } from './sound.js';
 import confetti from './vendor/confetti.js';
 
 const SPIN_MS = 4500; // as in lib/room.js
+const LUCKY_MS = 6000; // one phone after another lights up, slower and slower
 const TIMES = [15, 30, 60, 90, 0];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 let mounts = 0;
@@ -19,15 +20,15 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   const ui = {
     screen: 'home', view: null, version: null, msg: '', offline: false, sure: null,
     find: { people: 4, type: '', goal: 'rounds', target: { rounds: 5, points: 10 }, time: 0 }, touched: false,
-    game: null, tab: 'room', rest: '', wheel: null, wheelSeen: 0, option: {}, who: 'last', prefill: startCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4),
+    game: null, tab: 'room', rest: '', wheel: null, wheelSeen: 0, lucky: null, luckySeen: 0, askSeen: 0, option: {}, who: 'last', prefill: startCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4),
   };
   // A scanned code for another room wins over the seat this phone had before.
   if (ui.prefill.length === 4 && seatOf() && seatOf().code !== ui.prefill) storage.set('seat', null);
   let timer = null, play = null, drawn = '', spot = '', stopped = false, asking = false, sureTimer = null, wake = null;
 
   root.classList.add('hub');
-  root.innerHTML = '<div class="over" hidden><div class="menu" role="dialog" aria-modal="true" aria-label="' + S.menu + '"></div></div><main></main><p class="toast" role="status" hidden></p>';
-  const [over, main, toast] = root.children, menu = over.firstChild;
+  root.innerHTML = '<div class="over lucky" hidden><div role="status"></div></div><div class="over" hidden><div class="menu" role="dialog" aria-modal="true" aria-label="' + S.menu + '"></div></div><main></main><p class="toast" role="status" hidden></p>';
+  const [luck, over, main, toast] = root.children, menu = over.firstChild;
 
   const sound = (name, how) => { if (!storage.get('mute') && audible()) playSound(name, how); };
 
@@ -151,15 +152,43 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const t = setTimeout(() => { clearInterval(turn); finish(); }, SPIN_MS - gone);
     return { stop() { clearTimeout(t); clearInterval(turn); } };
   }
+  // The draw of one phone: the light jumps from phone to phone and stays on one. The screen lies over everything.
+  function closeLucky() { clearInterval(ui.lucky?.timer); ui.lucky = null; forgetButtons(luck); luck.hidden = true; luck.firstChild.innerHTML = ''; }
+  function drawLucky({ ids, pick, n, ago }) {
+    closeLucky(); ui.luckySeen = n; ui.menu = false;
+    const start = performance.now() - ago, box = luck.firstChild, steps = Math.max(1, Math.round(12 / ids.length)) * ids.length + pick, me = ui.view.me, name = h.name(ids[pick]);
+    const show = (on, big, more = '') => { forgetButtons(luck); box.className = on ? 'lit' : ''; box.innerHTML = `${on ? face(me) : `<div class="crew">${ids.map((id) => `<span data-id="${id}">${face(id)}</span>`).join('')}</div>`}<h1>${big}</h1>${more}`; };
+    let last = -2;
+    luck.hidden = false;
+    const tick = () => {
+      const t = (performance.now() - start) / LUCKY_MS, k = t < 0 ? -1 : t >= 1 ? steps : still() ? -1 : Math.floor(steps * t ** (1 / 1.5));
+      if (k === last) return; const first = last === -2; last = k;
+      if (k === steps && t >= 1) {
+        clearInterval(ui.lucky.timer);
+        const mine = ids[pick] === me, close = `<p class="pair">${isHost() ? h.btn('draw', S.spinAgain, 'plain') : ''}${h.btn('closeLucky', S.close, 'go')}</p>`;
+        if (mine) { show(true, S.luckyYou, close); if (!first) { sound('jackpot'); navigator.vibrate?.([200, 80, 200, 80, 400]); } } else show(false, esc(S.luckyIs(name)), close);
+        box.classList.toggle('won', mine);
+        box.querySelector(`[data-id="${ids[pick]}"]`)?.classList.add('on');
+        return;
+      }
+      if (k < 0) { show(false, S.luckyReady); return; }
+      const on = ids[k % ids.length];
+      if (on === me) { show(true, S.luckyMaybe); sound('tick', { pitch: 2 ** (Math.min(k, 18) / 18) }); }
+      else { if (box.className === 'lit' || first) show(false, S.spinning); box.querySelector('h1').textContent = S.spinning; box.querySelectorAll('[data-id]').forEach((el) => el.classList.toggle('on', el.dataset.id === on)); }
+    };
+    ui.lucky = { timer: setInterval(tick, 30) };
+    if (ago < 0 && isHost()) sound('riser');
+    tick();
+  }
   function spinHere(ids, pick, n, ago = 0) { ui.wheel = { ids, pick, n, start: performance.now() - ago }; ui.wheelSeen = n; ui.game = null; }
 
   function teamsPanel() {
     if (here().length < 4) return `<p class="hint">${S.oneEach}</p>`;
     const v = ui.view, ids = ['t0', 't1', 't2'].slice(0, v.teamCount), none = here().filter((p) => !ids.includes(v.teams[p.id]));
     const person = (p) => (isHost() || p.id === v.me ? h.btn('do', `${face(p.id)}${esc(p.name)}`, 'person', { type: 'moveTeam', id: p.id }) : `<span class="person">${face(p.id)}${esc(p.name)}</span>`);
-    return `<h3>${S.teamsTitle}</h3>${isHost() ? `<div class="choice">${[2, 3].map((n) => h.btn('do', S.teamsN(n), '', { type: 'splitTeams', count: n }, `aria-pressed="${n === v.teamCount}"${here().length < n * 2 ? ' disabled' : ''}`)).join('')}${h.btn('do', S.shuffle, '', { type: 'splitTeams', count: v.teamCount })}</div>` : ''}
-      <div class="teams">${ids.map((t) => `<div class="team ${t}"><h4>${S.team[t]}</h4>${here().filter((p) => v.teams[p.id] === t).map(person).join('')}</div>`).join('')}</div>
-      ${none.length ? `<p>${S.noTeam}: ${none.map((p) => esc(p.name)).join(', ')}</p>` : ''}<p class="hint">${S.moveHint}</p>`;
+    return `<h3>${S.teamsTitle}</h3>${isHost() ? h.btn('do', S.askTeams, 'yes wide', { type: 'askTeams' }) : ''}${isHost() ? `<div class="choice">${[2, 3].map((n) => h.btn('do', S.teamsN(n), '', { type: 'splitTeams', count: n }, `aria-pressed="${n === v.teamCount}"${here().length < n * 2 ? ' disabled' : ''}`)).join('')}${h.btn('do', S.shuffle, '', { type: 'splitTeams', count: v.teamCount })}</div>` : ''}
+      <div class="teams">${ids.map((t) => `<div class="team ${t}"><h4>${S.team[t]}</h4>${v.teams[v.me] === t ? '' : h.btn('do', S.joinTeam, 'joinit', { type: 'pickTeam', team: t }, `aria-label="${S.joinTeam} ${S.team[t]}"`)}${here().filter((p) => v.teams[p.id] === t).map(person).join('')}</div>`).join('')}</div>
+      ${none.length ? `<p>${S.noTeam}: ${none.map((p) => esc(p.name)).join(', ')}</p>` : ''}<p class="hint">${isHost() ? S.moveHint : S.pickHint}</p>`;
   }
 
   function gameView() {
@@ -182,7 +211,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const v = ui.view;
     if (ui.tab === 'games') return roomBar() + finder() + foot();
     return `${roomBar()}<section class="lobby">${river}<p>${S.code}</p><p class="roomcode" aria-label="${[...v.code].join(' ')}">${[...v.code].map((c) => `<span aria-hidden="true">${c}</span>`).join('')}</p><p class="row center">${h.btn('qr', S.qr, 'dark')}${link(v.code) ? h.btn('invite', S.invite, 'plain') : h.btn('copy', S.copyCode, 'plain')}</p>
-      <h2>${S.inRoom(here().length)}</h2><ul class="crowd">${here().map((p) => `<li${p.away ? ' class="away"' : ''}>${face(p.id)}<span>${esc(p.name)}</span><small>${tags(p)}</small></li>`).join('')}</ul>${isHost() ? h.btn('tab', S.pickGame, 'go wide', { v: 'games' }) : `<p class="wait">${S.waitHost}</p>`}
+      <h2>${S.inRoom(here().length)}</h2>${here().length > 1 ? `<p class="row center small">${isHost() ? h.btn('draw', S.draw, 'plain') : ''}${here().length > 3 ? h.btn('teams', S.pickTeam, 'plain') : ''}</p>` : ''}<ul class="crowd">${here().map((p) => `<li${p.away ? ' class="away"' : ''}>${face(p.id)}<span>${esc(p.name)}</span><small>${tags(p)}</small></li>`).join('')}</ul>${isHost() ? h.btn('tab', S.pickGame, 'go wide', { v: 'games' }) : `<p class="wait">${S.waitHost}</p>`}
       ${v.night.rounds ? `<details class="more"><summary>${S.night}</summary>${ranking(v.night.standings)}<h3>${S.played}</h3><ul class="played">${v.history.map((x) => `<li><strong>${G[x.gameId].name}</strong> ${esc(x.winners.length ? S.wins(x.winners.map(h.name).join(', '), x.rounds) : S.roundsN(x.rounds))}</li>`).join('')}</ul></details>` : ''}</section>
       ${foot()}`;
   }
@@ -230,9 +259,11 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const v = ui.view;
     if (ui.menu === 'qr') return qrView();
     if (ui.menu === 'exit' && v.current) return exitView();
+    if (ui.menu === 'teams' && !v.current) return `<header class="bar"><b class="code">${v.code}</b><span>${S.pickTeam}</span>${h.btn('menu', S.close, 'plain')}</header><section class="panel">${teamsPanel()}${msg()}${h.btn('menu', S.doneTeams, 'go wide')}</section>`;
     return `<header class="bar"><b class="code">${v.code}</b><span>${S.menu}</span>${h.btn('menu', S.close, 'plain')}</header><section class="panel"><h2>${S.inRoom(here().length)}</h2>
       <ul class="people">${here().map((p) => `<li${p.away ? ' class="away"' : ''}>${face(p.id)}<strong>${esc(p.name)}</strong><small>${tags(p)}</small>${isHost() && p.id !== v.me ? sure('kick', S.kick, { id: p.id }) : ''}</li>`).join('')}</ul>${msg()}
       ${h.btn('qr', S.qrInvite, 'dark wide')}
+      ${isHost() && !v.current?.live && here().length > 1 ? h.btn('draw', S.draw, 'plain') : ''}
       ${h.btn('mute', S.sound(!storage.get('mute')), 'plain')}
       ${v.current?.sheet?.length ? `<details class="more" open><summary>${S.sheet}</summary>${sheet(v.current)}</details>` : ''}
       ${v.current ? `<details class="more"><summary>${S.rules}: ${G[v.current.gameId].name}</summary><ul class="rules">${G[v.current.gameId].rules.map((x) => `<li>${x}</li>`).join('')}</ul></details>` : ''}
@@ -339,13 +370,18 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const w = out.view.wheel;
     if (!w) ui.wheel = null;
     else if (w.n !== ui.wheelSeen) { if (w.ago < 60000) spinHere(w.ids, w.pick, w.n, w.ago); else ui.wheelSeen = w.n; } // an old spin is not replayed
+    const ask = out.view.ask;
+    if (ask && ask.n !== ui.askSeen) { ui.askSeen = ask.n; if (ask.ago < 60000) { ui.menu = 'teams'; } } else if (!ask && ui.menu === 'teams' && out.view.current) ui.menu = false;
     for (const c of cues(ui.view, out.view)) sound(...[c].flat());
     if (ui.menu === 'exit' && !out.view.current) ui.menu = false;
     ui.view = out.view; ui.version = out.version; ui.offline = false;
     keepAwake();
-    draw(); onView?.(ui.view);
+    draw();
+    const lucky = out.view.lucky;
+    if (!lucky) { if (ui.lucky) closeLucky(); } else if (lucky.n !== ui.luckySeen) { if (lucky.ago < 20000) { drawLucky(lucky); drawMenu(); } else ui.luckySeen = lucky.n; }
+    onView?.(ui.view);
   }
-  const forget = () => { storage.set('seat', null); ui.view = ui.version = null; ui.menu = false; ui.game = ui.wheel = null; ui.tab = 'room'; ui.wheelSeen = 0; drawn = ''; };
+  const forget = () => { storage.set('seat', null); ui.view = ui.version = null; ui.menu = false; ui.game = ui.wheel = null; ui.tab = 'room'; ui.wheelSeen = ui.luckySeen = ui.askSeen = 0; closeLucky(); drawn = ''; };
   async function look() {
     const seat = seatOf();
     if (!seat || asking || stopped) return;
@@ -419,6 +455,9 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     closeWheel() { ui.wheel = null; ui.tab = 'games'; draw(true); },
     back() { ui.game = null; draw(true); },
     exit() { ui.menu = 'exit'; drawMenu(); },
+    teams() { ui.menu = 'teams'; drawMenu(); },
+    draw: () => act({ type: 'drawPhone' }),
+    closeLucky,
     qr() { ui.menu = 'qr'; ui.sure = null; drawMenu(); },
     menu() { ui.menu = !ui.menu; ui.sure = null; drawMenu(); },
     mute() { storage.set('mute', !storage.get('mute')); drawMenu(); sound('right'); },
@@ -446,7 +485,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const { sure: ask, ...data } = values.get(b.dataset.v) ?? {};
     if (ask && ui.sure !== ask) { ui.sure = ask; clearTimeout(sureTimer); sureTimer = setTimeout(() => { ui.sure = null; drawMenu(); }, 3000); return drawMenu(); }
     ui.sure = null;
-    const slow = ['create', 'spin', 'start', 'do', 'send', 'kick', 'leave', 'endGame', 'claimHost'].includes(b.dataset.act);
+    const slow = ['create', 'spin', 'draw', 'start', 'do', 'send', 'kick', 'leave', 'endGame', 'claimHost'].includes(b.dataset.act);
     if (slow) b.disabled = true;
     await on[b.dataset.act](data);
     if (slow && b.isConnected) b.disabled = false;
@@ -466,5 +505,5 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   const seen = () => { if (!document.hidden) look(); };
   document.addEventListener('visibilitychange', seen);
   draw(true); look();
-  return { look, get view() { return ui.view; }, stop() { stopped = true; clearTimeout(timer); clearInterval(clock); play?.stop?.(); document.removeEventListener('visibilitychange', seen); } };
+  return { look, get view() { return ui.view; }, stop() { stopped = true; clearTimeout(timer); clearInterval(clock); closeLucky(); play?.stop?.(); document.removeEventListener('visibilitychange', seen); } };
 }

@@ -26,6 +26,7 @@ The secret key belongs only in Vercel's settings, never in the code. A free Supa
 | `public/strings.vi.js` | every word on screen and every game's rules |
 | `public/critters.js` | the characters |
 | `public/qr.js` | the QR code that brings a friend into the room |
+| `askTeams`, `pickTeam`, `drawPhone` in `lib/room.js` | choosing your own team, and drawing one phone out of all |
 | `data/talk-cards.js` | the questions of Deep Talk |
 | `public/sound.js` | every sound effect (made from notes and noise, no files), and when it plays: `cues()` for what happens in the room, `ticks()` for the last seconds |
 | `public/icons.js` | the colour and picture of each game. A new game needs a line here |
