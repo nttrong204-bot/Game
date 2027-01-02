@@ -27,7 +27,7 @@ The secret key belongs only in Vercel's settings, never in the code. A free Supa
 | `public/critters.js` | the characters |
 | `public/qr.js` | the QR code that brings a friend into the room |
 | `data/talk-cards.js` | the questions of Deep Talk |
-| `public/sound.js` | every sound effect, and when it plays |
+| `public/sound.js` | every sound effect (made from notes and noise, no files), and when it plays: `cues()` for what happens in the room, `ticks()` for the last seconds |
 | `public/icons.js` | the colour and picture of each game. A new game needs a line here |
 | `public/style.css` | the whole look; the colours are at the top |
 | `THIRD-PARTY.md` | licences of the pictures and the confetti |

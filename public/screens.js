@@ -7,6 +7,7 @@
 //   start({ el, live, send, h, redraw })   optional: runs after drawing. Returns { update(live), stop() }
 //   show(shown, h)       what everyone sees above the ranking after the round
 //   note(id, shown, h)   the small text beside a player or team in the ranking
+import { climb } from './sound.js';
 import { G } from './strings.vi.js';
 import { MORE } from './screens-more.js';
 import { CARDS } from './screens-cards.js';
@@ -117,7 +118,7 @@ const coBay = {
     const step = (dt) => {
       if (alive !== 'fly') return;
       ms += dt * 1000; v += FLY.g * dt; y += v * dt; dist += FLY.speed * dt; wing = Math.max(0, wing - dt * 4);
-      score = Math.max(0, Math.floor((dist - 220 - FLY.pole / 2) / FLY.every) + 1);
+      const had = score; score = Math.max(0, Math.floor((dist - 220 - FLY.pole / 2) / FLY.every) + 1); if (score > had) h.sound('point', climb(score));
       let hit = y > FLY.h - 40 || y < -30;
       const near = Math.round((dist - 220) / FLY.every);
       for (const i of [near - 1, near, near + 1]) if (i >= 0) {
