@@ -102,6 +102,11 @@ async function robot(p) {
     if (d.guesser === me && !d.on) later(1800, () => send({ go: true }));
     else if (d.on && d.judge && live.unit === d.team) later(rand(2500, 6000), () => send({ k: d.k, hit: Math.random() < .75 }));
   }
+  if (c.gameId === 'toi-la-ai') {
+    if (!d.on && d.who === me) later(2500, () => send({ step: d.step, go: true, tilt: false }));
+    // One robot taps for whoever holds the phone.
+    else if (d.on && !d.tilt && d.who !== me && v.players.find((x) => !x.left && x.id !== d.who && x.id !== phones[0].app.view.me)?.id === me) later(Math.max(0, d.startsIn) + rand(2500, 6000), () => send({ step: d.step, k: d.k, hit: Math.random() < .75 }));
+  }
   if (c.gameId === 've-doan') {
     const guessing = d.stage === 'guess', word = secret.words?.[guessing ? Object.keys(live.teams)[(Object.keys(live.teams).indexOf(live.unit) + 1) % Object.keys(live.teams).length] : live.unit];
     if (d.ready) return;

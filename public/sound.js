@@ -191,6 +191,7 @@ export function cues(a, b) {
   if (['nhin-hinh', 've-doan'].includes(id) && !x.mine && y.mine) out.push('right');
   else if (RACE.includes(id) && p.stage === q.stage && y.done.length > x.done.length && !!x.mine === !!y.mine) room('locked');
   if (id === 'doan-chu' && q.team === p.team && q.judge && q.on) { if (q.hits > p.hits) out.push('right'); else if (p.on && q.k !== p.k) out.push('pass'); }
+  if (id === 'toi-la-ai' && !q.tilt && q.who === b.me && q.step === p.step && q.k > p.k) out.push(q.hits > p.hits ? 'right' : 'pass');
   const stage = (d) => [d.stage, d.step, d.team, d.on].join();
   if (stage(p) !== stage(q)) room(id === 'doan-chu' ? (q.on ? 'go' : p.on ? 'buzzer' : 'ping') : id === 'bat-song' ? 'reveal' : 'ping');
   return out;

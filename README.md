@@ -35,6 +35,7 @@ The secret key belongs only in Vercel's settings, never in the code. A free Supa
 | `public/catalog.js` | players and round time, used by the finder |
 | `lib/games/` | the rules of each game, with how to add one in `index.js` |
 | `public/screens-more.js` | the same for Color Hunt and the newer games |
+| `public/screens-who.js`, `data/who-names.js` | Who Am I: the phone on the forehead, and the names it shows |
 | `public/screens-cards.js` | the same for Tiến Lên, Blackjack and Poker, with the drawing of a card |
 | `lib/tien-len.js`, `public/tien-len.js` | what beats what in Tiến Lên. Two equal copies: change both, a test compares them |
 | `data/` | picture puzzles, words, colours, number questions, choices, scales, the photo list, Guessing questions |
@@ -61,6 +62,10 @@ A game with `tally()` has a score table: points won or lost in each hand and the
 Who is slow: a turn lasts 25 or 30 seconds, then the app passes, checks or folds. After a missed turn the next ones last 10 seconds until the person plays again. A phone that is off gets 5 seconds, so a closed phone holds nobody up. Whoever leaves in the middle of a hand folds (Poker), pays as if they had played nothing (Tiến Lên), or stands (Blackjack). Values are in `lib/games/turns.js` and at the top of each game.
 
 Tiến Lên seats four and Poker nine. With more in the room, people take turns, and the others watch.
+
+## Who Am I
+
+The phone on the forehead reads its own tilt (`deviceorientation`): screen to the floor is right, screen to the ceiling is skip, upright shows the next name. iPhones allow this only on https and after the person agrees. Without it, the others tap Đúng or Bỏ qua on their phones; anyone can switch to that during a turn. Names are in `data/who-names.js`.
 
 ## Guessing
 
