@@ -10,6 +10,7 @@
 import { G } from './strings.vi.js';
 import { MORE } from './screens-more.js';
 import { CARDS } from './screens-cards.js';
+import { toiLaAi } from './screens-who.js';
 
 const COLORS = ['#2b2f52', '#c2392f', '#1c5fa8', '#f4a62a'];
 const answerForm = (h, label) => `<form data-form="answer" class="answer"><input id="${h.id('answer')}" name="answer" aria-label="${label}" placeholder="${label}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" maxlength="60"><button class="go">${h.S.send}</button></form><p class="msg" data-msg role="status"></p>`;
@@ -325,4 +326,5 @@ const maSoi = {
 export const SCREENS = {
   'nhin-hinh': nhinHinh, 'doan-chu': doanChu, 'that-bia': thatBia, 'co-bay': coBay, 'ma-soi': maSoi, 've-doan': veDoan,
   'phan-xa': phanXa, 'dung-giay': dungGiay, 'so-doc-nhat': soDocNhat, ...MORE, ...CARDS,
+  'toi-la-ai': toiLaAi,
 };

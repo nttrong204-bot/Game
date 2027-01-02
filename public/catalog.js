@@ -7,6 +7,7 @@ export const CATALOG = [
   { id: 'tien-len', type: 'hosted', min: 2, max: 6, time: 300, card: true },
   { id: 'poker', type: 'hosted', min: 2, max: 9, time: 180, card: true },
   { id: 'blackjack', type: 'hosted', min: 2, max: 12, time: 60, card: true },
+  { id: 'toi-la-ai', type: 'solo', min: 2, max: 12, time: 130, options: ['mix', 'star', 'hero', 'animal', 'job'] },
   { id: 'guessing', type: 'solo', min: 2, max: 12, time: 75, options: ['mix', 'artist', 'song', 'dish', 'film', 'game', 'animal', 'food', 'thing', 'vehicle', 'vietnam', 'world'] },
   { id: 'tam-su', type: 'hosted', min: 2, max: 12, time: 600, calm: true, options: ['mix', 'light', 'close', 'deep'] },
   { id: 'bat-song', type: 'solo', min: 2, max: 12, time: 100 },

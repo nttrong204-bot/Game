@@ -95,6 +95,16 @@ export const G = {
     yourTurn: 'Tới lượt bạn', turnOf: (n) => `Lượt của ${n}`, youFolded: 'Bạn đã bỏ bài', run: 'Có người tất tay, lật nốt bài', watching: 'Bạn đang xem ván này', foldedNote: 'bỏ bài', noShow: 'mọi người bỏ bài',
     hands: { high: 'Mậu thầu', pair: 'Đôi', two: 'Hai đôi', three: 'Sám', straight: 'Sảnh', flush: 'Thùng', full: 'Cù lũ', four: 'Tứ quý', sflush: 'Thùng phá sảnh', royal: 'Thùng phá sảnh lớn' },
   },
+  'toi-la-ai': {
+    name: 'Who Am I', line: 'Giơ điện thoại lên trán, cả nhóm gợi ý, bạn đoán mình là ai.',
+    rules: ['Lần lượt từng người giơ điện thoại của mình lên trán, màn hình quay về phía mọi người. Máy hiện bạn là ai, chỉ mình bạn không thấy.', 'Cả nhóm gợi ý, diễn tả hoặc trả lời câu hỏi của bạn. Không được nói ra tên đó.', 'Đoán đúng thì gập màn hình xuống đất. Muốn bỏ qua thì ngửa màn hình lên trời, không bị trừ điểm. Rồi dựng máy thẳng lại để hiện tên mới.', 'Mỗi lượt 60 giây. Từ 5 người thì 45 giây, từ 9 người thì 30 giây.', 'Nếu điện thoại hỏi quyền cảm biến chuyển động thì bấm Cho phép. Nếu máy không nghiêng được thì những người khác bấm Đúng hoặc Bỏ qua trên máy của họ.', 'Ai đoán đúng nhiều nhất thì về nhất. Không bắt đầu trong 60 giây thì mất lượt.'],
+    option: 'Chủ đề', options: { mix: 'Trộn tất cả', star: 'Người nổi tiếng', hero: 'Nhân vật', animal: 'Con vật', job: 'Nghề và vai' },
+    yours: 'Tới lượt bạn', turn: (n) => `Lượt của ${n}`, soon: 'Nhìn lên trán người này và chuẩn bị gợi ý.', next: (n) => `Tiếp theo: ${n}`, go: (s) => `Bắt đầu ${s} giây`,
+    how: ['<b>Giơ ngang lên trán</b>, màn hình quay ra ngoài', '<b>Gập xuống</b> khi đoán đúng', '<b>Ngửa lên</b> để bỏ qua'],
+    lift: 'Đưa lên trán', hit: 'Đúng!', skipped: 'Bỏ qua', over: 'Hết giờ!', twice: 'Bấm lại',
+    look: (n) => `Nhìn lên trán ${n}`, soonUp: '…', help: 'Gợi ý hoặc trả lời câu hỏi, đừng nói ra tên.', right: 'Đúng', skip: 'Bỏ qua', takeOver: 'Nghiêng máy không ăn? Bấm thay',
+    hits: (n) => `${n} tên đúng`, got: (n, k) => `${n} đoán đúng ${k} tên`, missed: (n) => `${n} mất lượt`, all: 'Các tên trong ván này',
+  },
   'nhin-hinh': {
     name: 'Emoji Quiz', line: 'Ghép các hình thành một từ hoặc câu quen thuộc.',
     rules: ['Mọi máy hiện cùng một câu đố bằng hình. Các ô trống cho biết mỗi tiếng có mấy chữ cái.', 'Có 25 giây. Gõ đáp án, không cần dấu. Đoán sai được đoán lại.', 'Ai đúng nhanh nhất về nhất. Hết giờ chưa đoán được thì về bét.'],

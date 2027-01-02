@@ -215,3 +215,15 @@
 .hub .sheetbox{overflow-x:auto;border-radius:16px;background:#fff;margin:10px 0}.hub table{border-collapse:separate;border-spacing:0;min-width:100%;font-variant-numeric:tabular-nums}.hub thead th{font-size:13px;font-weight:700;padding:8px 10px;white-space:nowrap;text-align:right;border-bottom:2px solid #e4f5f7}.hub thead th:first-child{text-align:left}.hub td{padding:4px 10px;text-align:right;font-weight:600;white-space:nowrap;border-bottom:1px solid #e4f5f7}.hub td.sum{font:400 18px var(--head);background:#f2f6f7}
 .hub tbody th{text-align:left;font-weight:700;padding:3px 8px;border-bottom:1px solid #e4f5f7}.hub tbody th div{display:flex;align-items:center;gap:6px;width:136px}.hub tbody th span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hub tbody th .critter{width:32px;height:33px}.hub tbody th b{width:1em;font:400 17px var(--head)}.hub tr>:first-child{position:sticky;left:0;background:#fff;z-index:1}.hub tbody .me>*{background:#fff3c4!important}
 @media(prefers-reduced-motion:reduce){.hub .deal .pc{animation:none}}
+
+/* Who Am I: the card fills the screen; on an upright page the name lies on its side */
+.hub .stage[data-game=toi-la-ai]:has(.brow){padding:8px}
+.hub .brow{--turn:90deg;position:relative;flex:1;width:100%;min-height:200px;border-radius:28px;background:#fff;color:var(--ink);overflow:hidden}
+.hub .brow.hit{background:var(--green);color:#fff}.hub .brow.miss{background:#d97a12;color:#fff}.hub .brow.over{background:var(--ink);color:#fff}
+.hub .brow div{--w:100cqh;--h:100cqw;position:absolute;inset:0;container-type:size}
+.hub .brow b{position:absolute;left:50%;top:50%;width:var(--w);height:var(--h);display:grid;place-items:center;text-align:center;padding:0 28px;line-height:1.1;font-family:var(--head);font-weight:400;font-size:min(calc((var(--w) - 64px)/var(--len,6)*1.35),calc(var(--h)*.36),calc((var(--w) - 64px)*2/var(--all,8)*1.35));transform:translate(-50%,-50%) rotate(var(--turn));text-wrap:balance}
+.hub .brow i{position:absolute;right:14px;top:10px;font:400 26px var(--head);transform:rotate(var(--turn))}
+@container (orientation:landscape){.hub .brow div{--turn:0deg;--w:100cqw;--h:100cqh}}
+.hub .wearing{position:relative;flex:none}.hub .wearing .critter{width:min(20cqh,130px);height:min(21cqh,136px)}.hub .wearing b{position:absolute;left:50%;top:4%;transform:translateX(-50%) rotate(-3deg);width:74px;height:38px;border-radius:9px;background:#fff;border:4px solid var(--ink);color:var(--ink);font:400 22px/30px var(--head)}
+.hub .how{display:grid;gap:8px;text-align:left}.hub .how li{background:#ffffff24;border-radius:14px;padding:9px 14px}
+.hub .before{width:100%;background:#00000030;border-radius:16px;padding:8px 12px}.hub .whonames{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0 0}.hub .whonames span{font-size:14px;border-radius:9px;padding:2px 9px;background:#e7e3dc;color:#55504a}.hub .whonames .hit{background:var(--green);color:#fff}.hub .panel .whonames{justify-content:flex-start}

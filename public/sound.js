@@ -78,6 +78,7 @@ export function cues(a, b) {
   }
   if (['nhin-hinh', 've-doan'].includes(id) && !x.mine && y.mine) out.push('right');
   if (id === 'doan-chu' && q.team === p.team && q.hits > p.hits && q.judge) out.push('right');
+  if (id === 'toi-la-ai' && !q.tilt && q.who === b.me && q.step === p.step && q.k > p.k) out.push(q.hits > p.hits ? 'right' : 'step');
   const stage = (d) => [d.stage, d.step, d.team, d.on].join();
   if (stage(p) !== stage(q)) room('ping');
   return out;
