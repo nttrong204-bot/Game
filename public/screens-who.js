@@ -31,7 +31,7 @@ function forehead({ el, live, send, h }) {
   function show() {
     const t = now(), left = Math.ceil((end - t) / 1000);
     let text, cls = '';
-    if (t >= end) { text = T.over; cls = 'over'; if (!over) { over = true; if (t - end < 1000) h.sound('end'); } }
+    if (t >= end) { text = T.over; cls = 'over'; if (!over) { over = true; if (t - end < 1000) h.sound('buzzer'); } }
     else if (t < t0) text = `${T.lift} ${Math.ceil((t0 - t) / 1000)}`;
     else if (!armed) { const last = log.at(-1); text = log.length ? (last ? T.hit : T.skipped) : T.lift; cls = log.length ? (last ? 'hit' : 'miss') : ''; }
     else { text = d.deck[log.length] ?? T.over; cls = 'on'; }
@@ -55,7 +55,7 @@ function forehead({ el, live, send, h }) {
     if (!d.tilt || now() < t0 || now() >= end) return;
     if (!armed) { if (Math.abs(z) < UPRIGHT) { armed = true; show(); } return; }
     if (Math.abs(z) < TURNED || log.length >= d.deck.length) return;
-    armed = false; log.push(z < 0 ? 1 : 0); h.sound(z < 0 ? 'right' : 'step'); show(); push();
+    armed = false; log.push(z < 0 ? 1 : 0); h.sound(z < 0 ? 'right' : 'pass'); show(); push();
   }
   // Hands hold the phone right where the buttons of the top bar are, so here those need two taps.
   function guard(e) {

@@ -29,7 +29,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
   root.innerHTML = '<div class="over" hidden><div class="menu" role="dialog" aria-modal="true" aria-label="' + S.menu + '"></div></div><main></main><p class="toast" role="status" hidden></p>';
   const [over, main, toast] = root.children, menu = over.firstChild;
 
-  const sound = (name) => { if (!storage.get('mute') && audible()) playSound(name); };
+  const sound = (name, how) => { if (!storage.get('mute') && audible()) playSound(name, how); };
 
   // --- helpers for markup ---
   const values = new Map(); let nextValue = 0;
@@ -141,7 +141,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const { ids, pick, start } = ui.wheel, disc = main.querySelector('[data-disc]'), gone = performance.now() - start;
     const end = 360 * 6 - (pick * 360) / ids.length, quiet = still(), loud = !ui.view || isHost();
     disc.style.transform = `rotate(${end}deg)`;
-    const finish = () => { if (loud) sound('right'); main.querySelector('[data-head]').textContent = S.landed; main.querySelector('[data-result]').hidden = false; };
+    const finish = () => { if (loud) sound('jackpot'); main.querySelector('[data-head]').textContent = S.landed; main.querySelector('[data-result]').hidden = false; };
     if (gone >= SPIN_MS || quiet) { finish(); return {}; }
     const a = disc.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${end}deg)` }], { duration: SPIN_MS, easing: 'cubic-bezier(.12,.7,.1,1)' });
     a.currentTime = gone;
@@ -319,7 +319,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     if (count && count.textContent !== left) { if (isHost() && +left < 4) sound('count'); count.textContent = left; if (!still()) count.animate([{ transform: 'scale(1.7)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,1.4,.5,1)' }); }
     if (bar) { const left = l.data?.turnEndsIn != null ? l.turnEndsAt - now : 'on' in (l.data ?? {}) ? null : l.endsAt - now; bar.parentNode.hidden = left === null; const part = Math.max(0, Math.min(1, left / (l.data?.turnLength ?? (l.data?.turnEndsIn != null ? 30000 : l.length)))); bar.style.transform = `scaleX(${part})`; bar.classList.toggle('low', part < .25);
       const sec = left === null ? 0 : Math.ceil(left / 1000);
-      if (sec !== second) { second = sec; if (sec > 0 && sec <= 5 && isHost() && ticks(ui.view.current.gameId, l.data, l.data?.turnLength ?? l.length)) sound('tick'); } }
+      if (sec !== second) { second = sec; const name = isHost() && ticks(ui.view.current.gameId, l.data, l.data?.turnLength ?? l.length, sec); if (name) sound(name); } }
   }, 100);
 
   function say(text) { toast.textContent = text; toast.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { toast.hidden = true; }, 3500); }
@@ -339,7 +339,7 @@ export function mount(root, { api, storage, link = () => null, code: startCode =
     const w = out.view.wheel;
     if (!w) ui.wheel = null;
     else if (w.n !== ui.wheelSeen) { if (w.ago < 60000) spinHere(w.ids, w.pick, w.n, w.ago); else ui.wheelSeen = w.n; } // an old spin is not replayed
-    cues(ui.view, out.view).forEach(sound);
+    for (const c of cues(ui.view, out.view)) sound(...[c].flat());
     if (ui.menu === 'exit' && !out.view.current) ui.menu = false;
     ui.view = out.view; ui.version = out.version; ui.offline = false;
     keepAwake();
