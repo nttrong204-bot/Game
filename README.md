@@ -39,8 +39,7 @@ The secret key belongs only in Vercel's settings, never in the code. A free Supa
 | `public/screens-who.js`, `data/who-names.js` | Who Am I: the phone on the forehead, and the names it shows |
 | `public/screens-cards.js` | the same for Tiến Lên, Blackjack and Poker, with the drawing of a card |
 | `lib/tien-len.js`, `public/tien-len.js` | what beats what in Tiến Lên. Two equal copies: change both, a test compares them |
-| `data/` | picture puzzles, words, colours, number questions, choices, scales, the photo list, Guessing questions |
-| `public/photos/` | photos for Guessing. Sources and licences: `PHOTO-CREDITS.md` |
+| `data/` | picture puzzles, words, colours, number questions, choices, scales, Guessing questions, Hot Potato topics |
 | `lib/room.js`, `lib/score.js` | room, teams, rounds, ranking |
 | `demo/` | the six-phone demo page, not part of the website |
 
@@ -70,7 +69,7 @@ The phone on the forehead reads its own tilt (`deviceorientation`): screen to th
 
 ## Guessing
 
-Questions are in `data/questions.js`, one line each: question, right answer, at least three wrong ones. `npm test` checks their form. Photo questions are made from `data/photos.js`.
+Questions are in `data/questions.js`, one line each: question, right answer, at least three wrong ones. `npm test` checks their form.
 
 The song theme holds the hits of 2026, because 2027 has no year list yet. To renew it, replace the lines under `song`, change `SONG_YEAR`, and change the label in `public/strings.vi.js` (a test keeps them equal).
 

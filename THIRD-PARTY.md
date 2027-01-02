@@ -1,6 +1,6 @@
 # Third-party work in this project
 
-Photos are listed in PHOTO-CREDITS.md. Fonts (Paytone One, Be Vietnam Pro) load from Google Fonts under the SIL Open Font License.
+Fonts (Paytone One, Be Vietnam Pro) load from Google Fonts under the SIL Open Font License.
 
 ## Fluent Emoji (flat), Microsoft
 

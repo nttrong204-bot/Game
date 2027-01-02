@@ -179,33 +179,29 @@ const docVi = {
 };
 
 // --- Guessing ---
-const PHOTO_DIR = new URL('photos/', import.meta.url).href;
-const credit = (q, h) => (q.by ? `<a class="credit" href="${h.esc(q.link)}" target="_blank" rel="noopener">${h.esc(G.guessing.credit(q.by, q.lic ?? 'CC BY 2.0'))}</a>` : '');
 const places = (total) => Object.entries(total).sort((a, b) => b[1] - a[1]);
 const guessing = {
   poll: 700,
   key: ({ data: d }) => [d.stage, d.my, d.show ? '' : d.answered].join(),
   html({ data: d, total }, h) {
     const T = G.guessing, got = d.picks?.[h.view.me];
-    const photo = d.photo ? `<div class="photo${d.show ? ' low' : ''}"><img src="${PHOTO_DIR}${d.photo}.webp" alt="${T.photo}" draggable="false"></div>` : '';
     const face = (i) => Object.entries(d.picks ?? {}).filter(([, p]) => p.c === i).map(([id]) => h.esc(h.name(id))).join(', ');
     const choices = d.choices.map((c, i) => {
       const state = d.show ? (i === d.right ? 'is-right' : 'is-wrong') : d.my == null ? '' : d.my === i ? 'is-mine' : 'is-out';
       return `<button type="button" class="q${i} ${state}" data-c="${i}" ${d.show || d.my != null ? 'disabled' : ''}><i aria-hidden="true">${d.show ? (i === d.right ? '✓' : '✗') : 'ABCD'[i]}</i><span>${h.esc(c)}${face(i) ? `<small>${face(i)}</small>` : ''}</span></button>`;
     }).join('');
     const top = d.show ? places(d.total) : [];
-    return `<p class="count-line">${T.count(d.k + 1, d.count)} <span>${T.options[d.theme]}</span></p><h2 class="q">${h.esc(d.ask)}</h2>${photo}${d.show ? credit(d, h) : ''}<div class="choices">${choices}</div>
+    return `<p class="count-line">${T.count(d.k + 1, d.count)} <span>${T.options[d.theme]}</span></p><h2 class="q">${h.esc(d.ask)}</h2><div class="choices">${choices}</div>
       ${d.show ? `<p class="mark ${got?.got ? 'good' : ''}" role="status">${got ? (got.got ? T.right(got.got) : T.wrong) : T.slow}</p><ol class="race">${top.map(([id, n]) => `<li class="${id === h.view.me ? 'me' : ''}"><b>${top.findIndex(([, m]) => m === n) + 1}</b><span>${h.esc(h.name(id))}</span><span>${n}</span></li>`).join('')}</ol>` : `<p role="status">${d.my != null ? `${T.locked} ` : ''}${T.answered(d.answered, total)}</p>`}`;
   },
   start({ el, live, send }) {
-    if (live.data.next) new Image().src = `${PHOTO_DIR}${live.data.next}.webp`; // ready before the next question
     const all = [...el.querySelectorAll('[data-c]')];
     if (!live.data.show && live.data.my == null) for (const b of all) b.onclick = async () => {
       all.forEach((x) => { x.disabled = true; x.classList.add(x === b ? 'is-mine' : 'is-out'); });
       if (!(await send({ k: live.data.k, c: +b.dataset.c }))) all.forEach((x) => { x.disabled = false; x.classList.remove('is-mine', 'is-out'); });
     };
   },
-  show: (s, h) => `<details><summary>${G.guessing.list}</summary><ol class="answers">${s.list.map((q) => `<li>${q.photo ? `<img src="${PHOTO_DIR}${q.photo}.webp" alt="">` : ''}<div>${h.esc(q.ask)}<br><b>${h.esc(q.right)}</b> ${credit(q, h)}</div></li>`).join('')}</ol></details>`,
+  show: (s, h) => `<details><summary>${G.guessing.list}</summary><ol class="answers">${s.list.map((q) => `<li><div>${h.esc(q.ask)}<br><b>${h.esc(q.right)}</b></div></li>`).join('')}</ol></details>`,
   note: (id, s) => `${G.guessing.points(s.total[id] ?? 0)}, ${G.guessing.hits(s.hits[id] ?? 0, s.list.length)}`,
 };
 

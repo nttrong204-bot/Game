@@ -61,6 +61,8 @@ test('two people: guess the word', async () => {
   assert.ok(clue.word); assert.equal(clue.judge, true);
   await assert.rejects(t.send(g1, { k: 0, hit: true }), { code: 'too_late' });
   await t.send(g2, { k: 0, hit: true });
+  await t.send(g1, { k: 1, hit: false }); // the guesser may pass, for no point
+  assert.deepEqual([(await t.data()).at, (await t.data()).hits], [2, 1]);
   t.time.now += 30000; await t.see(0);
   await t.send(g2, { go: true });
   t.time.now += 30000;
@@ -312,19 +314,11 @@ test('word lists are well formed', () => {
   assert.ok(PAIRS.length > 30 && PAIRS.every((p) => p.length === 2 && p[0] && p[1]));
 });
 
-test('Guessing: photos and questions are well formed', async () => {
-  const { PHOTOS } = await import('../data/photos.js');
+test('Guessing: questions are well formed', async () => {
   const { QUESTIONS, SONG_YEAR } = await import('../data/questions.js');
   const { G } = await import('../public/strings.vi.js');
   assert.ok(G.guessing.options.song.includes(SONG_YEAR));
   const { BANK, THEMES } = await import('../lib/games/guessing.js');
-  const { existsSync } = await import('node:fs');
-  for (const p of PHOTOS) {
-    assert.match(p.file, /^[0-9a-f]{12}$/);
-    assert.ok(existsSync(new URL(`../public/photos/${p.file}.webp`, import.meta.url)), p.file);
-    assert.ok(THEMES.includes(p.theme) && p.answer && Array.isArray(p.also));
-    assert.ok(!p.link || (p.by && /^https:\/\/(www\.flickr\.com|commons\.wikimedia\.org)\//.test(p.link)));
-  }
   for (const t of Object.keys(QUESTIONS)) assert.equal(new Set(QUESTIONS[t].map((q) => q[0])).size, QUESTIONS[t].length, t);
   for (const t of THEMES.slice(1)) {
     assert.ok(new Set(BANK[t].map((q) => q.right)).size >= 10, t);
@@ -332,7 +326,7 @@ test('Guessing: photos and questions are well formed', async () => {
       assert.ok(q.ask && q.right && q.wrong.length >= 3, q.ask);
       assert.equal(new Set([q.right, ...q.wrong]).size, q.wrong.length + 1, q.ask);
       assert.ok(q.ask.length <= 90 && [q.right, ...q.wrong].every((c) => c.length <= 34), q.ask);
-      if (!q.photo) assert.ok(!q.ask.toLowerCase().includes(`“${q.right.toLowerCase()}”`), q.ask);
+      assert.ok(!q.ask.toLowerCase().includes(`“${q.right.toLowerCase()}”`), q.ask);
     }
   }
 });

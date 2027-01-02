@@ -155,6 +155,7 @@ export function cues(a, b) {
   if (b.players.some((p) => !p.left && !was.has(p.id))) room('join');
   const c = b.current, x = a.current?.live, y = c?.live, id = c?.gameId;
   if (x && !y && c?.last && c.played > a.current.played) {
+    if (id === 'khoai-nong') room('bomb');
     const { rows, teams } = c.last, me = teams ? Object.keys(teams).find((t) => teams[t].includes(b.me)) : b.me, row = rows.find((r) => r.id === me);
     // The last round of the game: whoever is first overall gets the big one.
     const over = c.goal === 'points' ? c.standings[0]?.points >= c.target : c.played >= c.target, first = c.standings.filter((r) => r.rank === 1);
@@ -191,6 +192,8 @@ export function cues(a, b) {
   if (['nhin-hinh', 've-doan'].includes(id) && !x.mine && y.mine) out.push('right');
   else if (RACE.includes(id) && p.stage === q.stage && y.done.length > x.done.length && !!x.mine === !!y.mine) room('locked');
   if (id === 'doan-chu' && q.team === p.team && q.judge && q.on) { if (q.hits > p.hits) out.push('right'); else if (p.on && q.k !== p.k) out.push('pass'); }
+  if (id === 've-doan' && q.scores) { const t = Object.keys(y.teams).find((z) => y.teams[z].includes(b.me)); if (q.k > p.k) out.push(q.scores[t] > p.scores[t] ? 'right' : 'pass'); }
+  if (id === 'khoai-nong' && q.k !== p.k) { if (q.holder === b.me) out.push('turn'); else room('pass'); }
   if (id === 'toi-la-ai' && !q.tilt && q.who === b.me && q.step === p.step && q.k > p.k) out.push(q.hits > p.hits ? 'right' : 'pass');
   const stage = (d) => [d.stage, d.step, d.team, d.on].join();
   if (stage(p) !== stage(q)) room(id === 'doan-chu' ? (q.on ? 'go' : p.on ? 'buzzer' : 'ping') : id === 'bat-song' ? 'reveal' : 'ping');

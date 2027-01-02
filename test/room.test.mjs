@@ -124,26 +124,34 @@ test('teams: split, move, too small', async () => {
   assert.equal((await t.see(0)).current, null);
 });
 
-test('drawing: word only to drawers, lines only to the team, fastest team wins', async () => {
+test('drawing: word only to drawers, lines only to the team, most words win, a pass gives nothing', async () => {
   const t = await table();
   await t.go(0, { type: 'splitTeams', count: 2 });
   const by = await teamsOf(t);
   await t.start('ve-doan', { who: 'last' }); t.play();
-  const { words, drawers } = await t.data(), word = words.t0;
-  assert.equal(words.t1, word);
+  const { list, drawers } = await t.data(), word = list[0];
+  assert.equal(new Set(list).size, list.length);
   const roles = Object.fromEntries(Object.entries(by).map(([k, xs]) => [k, { draw: xs.find((i) => t.ids[i] === drawers[k]), guess: xs.find((i) => t.ids[i] !== drawers[k]) }]));
   const { t0, t1 } = roles;
-  await t.send(t0.draw, { lines: [[0, 10, 10, 20, 20]] });
+  await t.send(t0.draw, { k: 0, lines: [[0, 10, 10, 20, 20]] });
   assert.equal((await t.see(t0.draw)).current.live.data.word, word);
   const mate = await t.see(t0.guess), rival = await t.see(t1.guess);
   for (const v of [mate, rival]) assert.ok(!JSON.stringify(v).includes(word));
   assert.equal(mate.current.live.data.lines.length, 1);
   assert.equal(rival.current.live.data.lines.length, 0);
-  await assert.rejects(t.send(t0.draw, { lines: [[0, 10, 1e9]] }), { code: 'bad_action' });
+  await assert.rejects(t.send(t0.draw, { k: 0, lines: [[0, 10, 1e9]] }), { code: 'bad_action' });
   await assert.rejects(t.send(t1.guess, 'sai bét'), { code: 'guess_wrong' });
   t.time.now += 900; await t.send(t1.guess, word.normalize('NFD').toUpperCase());
-  t.time.now += 900; await t.send(t0.guess, word);
+  await t.send(t1.draw, { k: 0, lines: [[0, 1, 1, 2, 2]] }); // too late, the word is over
+  assert.equal((await t.see(t1.draw)).current.live.data.lines.length, 0);
+  t.time.now += 900; await t.send(t0.guess, { k: 0, pass: true });
+  await assert.rejects(t.send(t0.draw, { k: 0, pass: true }), { code: 'too_late' });
+  assert.equal((await t.see(t0.draw)).current.live.data.word, list[1]);
+  assert.deepEqual((await t.see(0)).current.live.data.scores, { t0: 0, t1: 1 });
+  await t.send(t0.guess, list[1]); // one each: t1 was first
+  t.time.now += 60000;
   let v = await t.see(0);
+  assert.deepEqual(v.current.last.shown.log.t0.map((x) => [x.word, x.hit]), [[word, false], [list[1], true]]);
   assert.deepEqual(places(v), [['t1', 1], ['t0', 2]]);
   assert.deepEqual(v.current.standings.map((r) => [r.id, r.points]), [['t1', 1], ['t0', 0]]);
   assert.deepEqual(v.night.standings.filter((r) => r.points === 1).map((r) => r.id).sort(), by.t1.map((i) => t.ids[i]).sort());
