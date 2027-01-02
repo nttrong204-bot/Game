@@ -172,6 +172,22 @@ test('Truth or Dare: nobody writes, nobody taps, someone leaves: it still ends',
   assert.equal(shown.log.length, 2); assert.ok(shown.log.every((l) => !l.own && PROMPTS[l.kind].includes(l.text)));
 });
 
+test('Truth or Dare: truths only', async () => {
+  assert.equal(PROMPTS.truth.length, 120);
+  const t = await table(3); await t.go(0, { type: 'startGame', id: 'that-thach', option: 'truth', target: 2, step: 0 }); t.time.now += 4000;
+  const put = async (i, more) => t.send(i, { step: (await t.data()).step, ...more });
+  assert.deepEqual((await t.see(0)).current.live.data.kinds, ['truth']);
+  await assert.rejects(put(0, { kind: 'dare', add: 'hát' }), { code: 'bad_action' });
+  for (const i of [0, 1, 2]) await put(i, { ready: true });
+  for (let k = 0; k < 3; k++) {
+    await t.see(0); const d = await t.data(); assert.equal(d.stage, 'do'); assert.equal(d.card.kind, 'truth');
+    for (const i of [0, 1, 2]) if (t.ids[i] !== d.who) await put(i, { vote: 'yes' });
+    await t.see(0); t.time.now += 5000;
+  }
+  const { rows, shown } = (await t.see(0)).current.last;
+  assert.equal(shown.log.length, 3); assert.ok(rows.every((r) => r.place === 1));
+});
+
 test('the wheel: host only, same for everyone, fits the room, never the game just played', async () => {
   const t = await table(3), ids = Object.keys(GAMES);
   await assert.rejects(t.go(1, { type: 'spin', ids }), { code: 'host_only' });
